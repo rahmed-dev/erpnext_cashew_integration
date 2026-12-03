@@ -6,9 +6,12 @@ Per-app instructions for any future Claude session in this app.
 
 This app is managed under the BMad Frappe Builder pipeline. Authoritative state:
 - `.fb/system-arch/` — system-wide architecture decisions
-- `.fb/features/{fid}-{name}/` — per-feature decisions, specs, reviews
-- `.fb/features/index.yaml` — feature registry
-- `.fb/pipeline.yaml` — current pipeline stage / handoff
+- `.fb/features/{fid}-{name}/` — active features (layout 5: `plan.md`, `specs/`, `reviews/`).
+  `legacy-feature.yaml` / `legacy-specs/` hold the pre-layout-5 record of that feature.
+- `.fb/archive/{fid}-{name}/` — done and cancelled features, kept as read-only history
+- `.fb/archive/layout-3/` — the old registries (`index.yaml`, `features-index.yaml`),
+  `pipeline.yaml` and `session.yaml`, from before the 2026-12-03 migrate
+- `fx fb status fNNN` — current stage and next step of a feature
 
 Always check `.fb/` before making architectural assumptions.
 
