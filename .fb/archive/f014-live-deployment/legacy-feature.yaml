@@ -1,7 +1,11 @@
 id: f014
 name: Live Deployment & Ledger Corrections (erp.nstack.xyz)
-status: ready-for-dev
-stage: ready-for-dev
+status: done
+stage: done
+closed_2026_12_03: >
+  Closed as done by Riz on 2026-12-03. Riz confirmed the live jobs were
+  done outside this record. The component stages below were not updated:
+  c001 done, c002-c004 ready, c005-c007 blocked.
 owner: bmad-fb-quick
 status_history: [ready-for-dev]
 

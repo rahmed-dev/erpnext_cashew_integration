@@ -1,7 +1,11 @@
 id: f012
 name: Dashboard Analytics & Charts
-status: in-progress
-stage: dev-done
+status: done
+stage: done
+closed_2026_12_03: >
+  Closed as done by Riz on 2026-12-03 without a review and without the
+  browser visual pass that the outstanding note names. All 15 components
+  were built; no surface was checked in a browser in this record.
 owner: bmad-fb-quick
 status_history: [arch-in-progress, arch-done, ready-for-dev, dev-in-progress, dev-done]
 
