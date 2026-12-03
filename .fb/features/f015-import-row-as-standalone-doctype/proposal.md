@@ -62,11 +62,10 @@ No new role.
 - `Cashew Import Run.on_trash` deletes its rows. f004 revert is unchanged (it cancels
   the posted documents, not the rows).
 - Code moves from `run.import_rows` to
-  `frappe.get_all("Cashew Import Row", filters={"import_run": run.name}, order_by="idx")`;
+  `frappe.get_all("Cashew Import Row", filters={"import_run": run.name}, order_by="row_idx")`;
   row creation becomes bulk inserts of row documents.
 - The SPA reads rows with `frappe.client.get_list` on Cashew Import Row, with paging
   (SPA API rule 1 — no custom read endpoint).
-
 - **Row order: `row_idx`** (the existing Int field). Reads use `order_by="row_idx"`;
   `idx` means nothing on a standalone DocType.
 - **Row names:** existing rows keep their hash names; new rows also get hash names.
