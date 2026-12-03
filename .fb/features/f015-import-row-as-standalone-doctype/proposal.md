@@ -67,13 +67,20 @@ No new role.
 - The SPA reads rows with `frappe.client.get_list` on Cashew Import Row, with paging
   (SPA API rule 1 — no custom read endpoint).
 
+- **Row order: `row_idx`** (the existing Int field). Reads use `order_by="row_idx"`;
+  `idx` means nothing on a standalone DocType.
+- **Row names:** existing rows keep their hash names; new rows also get hash names.
+  No `{run}-{row_idx}` naming. (Proposed default; Riz did not object.)
+- **Desk: Connections tab (Option A).** One `links` entry in the run's `_dashboard.py`
+  opens the filtered Cashew Import Row list. No inline table, no custom button. (Riz.)
+- `cashew-row-explorer` loads only through `api.row_explorer_load` (`api.py:681`), so the
+  change stays on the server; the Page bundle does not change.
+
 ## Open
 
-1. Row ordering field: keep `idx` (filled by the patch from the child-table `idx`) or use
-   the existing row index field. Check during the plan.
-2. Desk: does Cashew Import Run keep an inline view of its rows (e.g. a dashboard link /
-   connections tab), or is the row list view enough?
-3. `cashew-row-explorer` Frappe Page (f006): check how it loads rows and move it to the
-   new reads.
-4. Patch order on live: the schema change and the `import_run` backfill must run in one
-   migrate, before any import runs against the new code.
+1. ~~Row order.~~ Resolved: `row_idx`.
+2. ~~Desk inline view.~~ Resolved: Connections tab.
+3. ~~`cashew-row-explorer`.~~ Resolved: server-side change in `api.row_explorer_load`.
+4. **Patch order on live:** the schema change and the `import_run` backfill must run in
+   one migrate, before any import runs against the new code. Settle the patch timing
+   (`pre_model_sync` vs `post_model_sync`) in the plan.
