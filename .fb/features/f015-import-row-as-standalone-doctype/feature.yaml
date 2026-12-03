@@ -1,7 +1,8 @@
 id: f015
 title: "Import Row as Standalone DocType"
-plan_ok: ~
-approved: ~
+plan_ok: { date: 2026-12-03, words: Approve }
+approved: { date: 2026-12-03, words: Approve }
+base: 4db97de730fc914160378e28c9cee7c1b196a57d
 source: ~
 questions: []
 open_questions: []
