@@ -6,8 +6,8 @@ features:
     priority: high
   - id: f002
     name: Cashew Automated Sync
-    status: backlog
-    stage: arch-done
+    status: cancelled
+    stage: cancelled
     priority: medium
   - id: f003
     name: Validation Pipeline Improvements
@@ -26,8 +26,8 @@ features:
     priority: high
   - id: f006
     name: Rules Clarity & Party Resolution v2
-    status: in-progress
-    stage: arch-done
+    status: pending-review
+    stage: dev-done
     priority: high
   - id: f007
     name: Customizations Export Migration

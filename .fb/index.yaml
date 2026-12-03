@@ -60,7 +60,7 @@ features:
     slug: dashboard-analytics
     name: Dashboard Analytics & Charts
     status: in-progress
-    stage: dev-in-progress
+    stage: dev-done
   - id: f013
     slug: import-integrity
     name: Import Integrity (drift detection, FX correctness)
