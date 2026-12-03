@@ -67,3 +67,11 @@ Files: 12
 Deprecations: checked (35 names)
 
 - WARNING missing-argument-type-hint cashew_integration/api.py:1038: The argument 'allocations' in function 'set_row_allocations' is missing a type hint.
+
+## Lint · 2026-12-03 · pass
+
+Files hash: sha256:fc48a88d99967b077adcf113b7fd89bb7423e18c7287e403f467eb7a7facc13c
+Files: 12
+Deprecations: checked (35 names)
+
+- WARNING missing-argument-type-hint cashew_integration/api.py:1038: The argument 'allocations' in function 'set_row_allocations' is missing a type hint.
