@@ -354,9 +354,12 @@ def _period_closed(posting_date, company: str) -> str | None:
     if closed_year:
         return f"disabled Fiscal Year {closed_year[0][0]}"
 
+    # A submitted Period Closing Voucher closes every date up to its
+    # period_end_date (the same test as ERPNext general_ledger.py,
+    # validate_against_pcv). v16 has no posting_date column on this doctype.
     pcv = frappe.db.get_value(
         "Period Closing Voucher",
-        {"company": company, "docstatus": 1, "posting_date": [">=", posting_date]},
+        {"company": company, "docstatus": 1, "period_end_date": [">=", posting_date]},
         "name",
     )
     if pcv:

@@ -15,7 +15,6 @@ Run (dev site only):
     fx fb bench run-tests --module cashew_integration.tests.test_allocation
 """
 
-from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -603,7 +602,8 @@ class TestAllocation(IntegrationTestCase):
 		allocation.set_row_allocations(n1[1], [self._alloc("Journal Entry", loan, 1000)])
 		with self.assertRaises(frappe.ValidationError) as ctx:
 			allocation.set_row_allocations(n2[1], [self._alloc("Journal Entry", loan, 600)])
-		self.assertIn("held by other unposted rows", str(ctx.exception))
+		# The refusal names the row and the run that hold the loan.
+		self.assertIn(f"held by row 1 of {run1.name}", str(ctx.exception))
 
 	def test_a_completed_run_holds_nothing(self):
 		loan = self._loan_je(1000)
@@ -757,10 +757,7 @@ class TestAllocation(IntegrationTestCase):
 		_, je = self._post(run, 1)
 
 		row = self._tagged(je)
-		# _period_closed reads Period Closing Voucher.posting_date, a column v16 does
-		# not have (outside f008); the refusal under test runs before it.
-		with patch("cashew_integration.importer.resync._period_closed", return_value=None):
-			screen_resyncs([row], run)
+		screen_resyncs([row], run)
 
 		self.assertNotEqual(row.get("validation_error_code"), "RESYNC_ALLOCATED")
 		self.assertIn("_resync_of", row)

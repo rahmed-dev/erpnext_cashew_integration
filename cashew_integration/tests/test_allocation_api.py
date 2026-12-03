@@ -251,6 +251,22 @@ class TestAllocationApi(IntegrationTestCase):
 		self.assertIn("100.00", str(ctx.exception))
 		self.assertEqual(frappe.db.count("Cashew Row Allocation", {"parent": names[1]}), 0)
 
+	def test_a_valid_save_clears_a_stale_allocation_error(self):
+		si = self._sales_invoice(300)
+		names = self._rows(self._run(), (1, 500, {}))
+		frappe.db.set_value(ROW_DOCTYPE, names[1], {
+			"validation_status": "Error",
+			"validation_error_code": "ALLOCATION_INVALID",
+			"validation_error_message": "stale",
+		})
+
+		api.set_row_allocations(names[1], self._lines((si, 300)))
+
+		status, code = frappe.db.get_value(
+			ROW_DOCTYPE, names[1], ["validation_status", "validation_error_code"]
+		)
+		self.assertEqual((status, code), ("Valid", None))
+
 	def test_set_row_allocations_empty_list_clears(self):
 		si = self._sales_invoice(100)
 		names = self._rows(self._run(), (1, 500, {}))

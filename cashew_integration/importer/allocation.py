@@ -199,6 +199,33 @@ def held_elsewhere(docs: list[tuple[str, str]], exclude_row: str | None) -> dict
     }
 
 
+def _holders(reference_type: str, reference_name: str, exclude_row: str | None) -> list[str]:
+    """"row N of RUN" for each unposted row of a live run that holds the document.
+
+    Same filters as ``held_elsewhere``; read only to explain a refusal.
+    """
+    alloc = DocType(ALLOCATION_DOCTYPE)
+    row = DocType(ROW_DOCTYPE)
+    run = DocType("Cashew Import Run")
+    query = (
+        frappe.qb.from_(alloc)
+        .join(row).on(alloc.parent == row.name)
+        .join(run).on(row.import_run == run.name)
+        .select(row.row_idx, row.import_run)
+        .distinct()
+        .where(alloc.parenttype == ROW_DOCTYPE)
+        .where(alloc.reference_type == reference_type)
+        .where(alloc.reference_name == reference_name)
+        .where(row.posted_docname.isnull() | (row.posted_docname == ""))
+        .where(run.status.isin(_LIVE_RUN_STATUSES))
+        .orderby(row.import_run)
+        .orderby(row.row_idx)
+    )
+    if exclude_row:
+        query = query.where(row.name != exclude_row)
+    return [f"row {r.row_idx} of {r.import_run}" for r in query.run(as_dict=True)]
+
+
 # ── amounts and rates ────────────────────────────────────────────────────────
 
 def row_base_amount(row: dict) -> float:
@@ -302,7 +329,10 @@ def check_allocations(row: dict, lines: list[dict], company: str) -> list[str]:
             )
             continue
         if amount > doc["available"] + 0.005:
-            held = f", after {doc['held']:.2f} held by other unposted rows" if doc["held"] else ""
+            held = ""
+            if doc["held"]:
+                where = ", ".join(_holders(doc["reference_type"], name, row.get("_row_name")))
+                held = f", after {doc['held']:.2f} held by {where}"
             errors.append(
                 f"{name}: {amount:.2f} is more than the {doc['available']:.2f} {doc['currency']} "
                 f"still open{held}."
@@ -380,6 +410,13 @@ def set_row_allocations(row_name: str, lines: list[dict]) -> dict:
     currency = None
     if lines:
         currency = _account_currency(party_account(row, company), company)
+    # The lines now pass the same check as validation, so a stale allocation
+    # error no longer applies. The allocation rule runs only after every other
+    # row rule passed, so the row is Valid.
+    if doc.validation_error_code == "ALLOCATION_INVALID":
+        doc.validation_status = "Valid"
+        doc.validation_error_code = None
+        doc.validation_error_message = None
     doc.set("allocations", [])
     for line in lines:
         doc.append("allocations", {
