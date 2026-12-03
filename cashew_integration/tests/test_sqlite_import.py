@@ -36,6 +36,11 @@ import tempfile
 from datetime import datetime, timezone
 
 import frappe
+
+from cashew_integration.cashew_integration.doctype.cashew_import_row.cashew_import_row import (
+    get_run_rows,
+    insert_run_rows,
+)
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt, get_system_timezone
 
@@ -245,7 +250,7 @@ class TestSqliteImportGate(FrappeTestCase):
         for run_name in frappe.get_all(
             "Cashew Import Run", filters={"company": COMPANY}, pluck="name"
         ):
-            frappe.db.delete("Cashew Import Row", {"parent": run_name})
+            frappe.db.delete("Cashew Import Row", {"import_run": run_name})
             frappe.db.delete("Cashew Import Run", {"name": run_name})
         frappe.db.commit()
 
@@ -281,16 +286,8 @@ class TestSqliteImportGate(FrappeTestCase):
             "status":     "Queued",
             "rows_total": len(rows),
         })
-        for row in rows:
-            child = run.append("import_rows", {})
-            for k, v in row.items():
-                if k.startswith("_"):
-                    continue
-                try:
-                    child.set(k, v)
-                except Exception:
-                    pass
         run.insert(ignore_permissions=True, ignore_mandatory=True)
+        insert_run_rows(run.name, rows)
         frappe.db.commit()
         self._track("Cashew Import Run", run.name)
         return run
@@ -474,7 +471,7 @@ class TestSqliteImportGate(FrappeTestCase):
 
         # Track every posted JE FIRST, before any assertion — so a mid-test failure
         # still cleans up via tearDown and doesn't orphan a JE that skips the next run.
-        for child in run.import_rows:
+        for child in get_run_rows(run.name):
             if child.posted_doctype == "Journal Entry" and child.posted_docname:
                 self._track("Journal Entry", child.posted_docname)
 
@@ -489,7 +486,7 @@ class TestSqliteImportGate(FrappeTestCase):
         self.assertEqual(run.rows_skipped, 0, f"{run.rows_skipped} row(s) unexpectedly Skipped.")
 
         # Transfer legs share exactly one JE; external posts its own.
-        transfer_children = [c for c in run.import_rows if c.txn_type == "Transfer"]
+        transfer_children = [c for c in get_run_rows(run.name) if c.txn_type == "Transfer"]
         jv_names = {c.posted_docname for c in transfer_children if c.posted_docname}
         self.assertEqual(len(jv_names), 1, "Both transfer legs must reference ONE JV.")
         jv_name = next(iter(jv_names))
@@ -516,7 +513,7 @@ class TestSqliteImportGate(FrappeTestCase):
 
         # External Transfer leg posts a submitted JE between Petty Cash's ERP (Cash - CS)
         # and the partner PayPal's mapped ERP (Meezan Bank - CS), for 5000 PKR.
-        ext_children = [c for c in run.import_rows if c.txn_type == "External Transfer"]
+        ext_children = [c for c in get_run_rows(run.name) if c.txn_type == "External Transfer"]
         self.assertEqual(len(ext_children), 1)
         ext_je = ext_children[0].posted_docname
         self.assertTrue(ext_je, "External Transfer must post a JE.")

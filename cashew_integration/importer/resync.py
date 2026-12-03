@@ -71,9 +71,9 @@ def find_prior_postings(rows: list[dict], run) -> dict[str, dict]:
     prior = frappe.db.sql(
         f"""
         SELECT r.name, r.source_pk, r.source_hash, r.row_idx,
-               r.posted_doctype, r.posted_docname, r.parent
+               r.posted_doctype, r.posted_docname, r.import_run
         FROM `tabCashew Import Row` r
-        JOIN `tabCashew Import Run` p ON p.name = r.parent
+        JOIN `tabCashew Import Run` p ON p.name = r.import_run
         WHERE p.company = %s
           AND p.name    != %s
           AND r.source_pk IN ({placeholders})
@@ -283,7 +283,7 @@ def _stamp_successor(row: dict, doctype: str, docname: str, prior: dict) -> None
     row["supersedes"] = docname
     row["revert_error"] = (
         f"Source transaction edited in Cashew. Replaces {doctype} {docname} "
-        f"(row {prior.get('row_idx')} of {prior.get('parent')}), now cancelled."
+        f"(row {prior.get('row_idx')} of {prior.get('import_run')}), now cancelled."
     )[:500]
 
 

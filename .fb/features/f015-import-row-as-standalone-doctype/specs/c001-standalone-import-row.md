@@ -214,14 +214,14 @@ old JSON and code; rows created after the change have an empty `parent` and need
   database (read back with `frappe.db.get_value`) (item 7).
 
 ## Tasks
-- [ ] Cashew Import Row JSON: `istable` 0, `in_create` 1, `import_run`, sort, read-only DocPerm
-- [ ] `get_run_rows`, `insert_run_rows`, `delete_run_rows`, `row_to_dict` in `cashew_import_row.py`
-- [ ] Cashew Import Run JSON: remove the rows section and table
-- [ ] `cashew_import_run_dashboard.py`
-- [ ] `on_trash` row delete
-- [ ] the backfill patch and its `patches.txt` line
-- [ ] `api.py`: parse, validate, arm, queue, row explorer load / set party / set account / revalidate
-- [ ] `importer/`: worker (`_process` line 102, delete `_row_to_dict`), reconcile, resync, idempotency, unmapped, realtime docstring
-- [ ] the 3 old patches and the 2 scripts
-- [ ] `bench --site rahmed.local migrate` (the dev site with a restored copy of live data), and check the patch counts in the output
+- [x] Cashew Import Row JSON: `istable` 0, `in_create` 1, `import_run`, sort, read-only DocPerm
+- [x] `get_run_rows`, `insert_run_rows`, `delete_run_rows`, `row_to_dict` in `cashew_import_row.py`
+- [x] Cashew Import Run JSON: remove the rows section and table
+- [x] `cashew_import_run_dashboard.py`
+- [x] `on_trash` row delete
+- [x] the backfill patch and its `patches.txt` line
+- [x] `api.py`: parse, validate, arm, queue, row explorer load / set party / set account / revalidate
+- [x] `importer/`: worker (`_process` line 102, delete `_row_to_dict`), reconcile, resync, idempotency, unmapped, realtime docstring
+- [x] the 3 old patches and the 2 scripts
+- [x] `bench --site rahmed.dev migrate` (rahmed.local was dropped; Riz chose rahmed.dev), and check the patch counts in the output
 - [ ] open an old run in Desk: Connections tab count = `rows_total`; open the row list filtered by it

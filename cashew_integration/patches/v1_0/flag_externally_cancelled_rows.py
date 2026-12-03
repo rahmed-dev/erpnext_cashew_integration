@@ -21,7 +21,7 @@ def execute():
     rows = frappe.get_all(
         "Cashew Import Row",
         filters={"posted_docname": ["is", "set"], "revert_status": ["in", ["", None]]},
-        fields=["name", "parent", "row_idx", "posted_doctype", "posted_docname"],
+        fields=["name", "import_run", "row_idx", "posted_doctype", "posted_docname"],
     )
 
     cancelled = deleted = 0

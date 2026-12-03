@@ -30,7 +30,7 @@ def execute():
     for run in runs:
         rows = frappe.get_all(
             "Cashew Import Row",
-            filters={"parent": run.name, "parenttype": "Cashew Import Run"},
+            filters={"import_run": run.name},
             fields=["validation_status", "posted_docname"],
         )
 

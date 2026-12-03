@@ -89,7 +89,7 @@ def _fetch_posted_hashes(company: str, exclude_run: str) -> dict[str, tuple[str,
             r.posted_doctype,
             r.posted_docname
         FROM `tabCashew Import Row` r
-        JOIN `tabCashew Import Run` p ON p.name = r.parent
+        JOIN `tabCashew Import Run` p ON p.name = r.import_run
         WHERE p.company = %s
           AND p.name    != %s
           AND r.posted_docname IS NOT NULL

@@ -34,7 +34,10 @@ from frappe.utils import flt
 
 from cashew_integration.importer.posting import post_row
 from cashew_integration.importer.resync import RESYNCED
-from cashew_integration.importer.worker import _row_to_dict
+from cashew_integration.cashew_integration.doctype.cashew_import_row.cashew_import_row import (
+    get_run_rows,
+    row_to_dict,
+)
 
 # The transaction, as Cashew records it before and after the edit.
 _TXN_DATE = "2026-06-29"
@@ -83,7 +86,7 @@ def _find(company: str | None) -> list[dict]:
             "txn_date": _TXN_DATE,
             "posted_docname": ["is", "set"],
         },
-        fields=["name", "parent", "row_idx", "raw_amount", "posted_doctype",
+        fields=["name", "import_run", "row_idx", "raw_amount", "posted_doctype",
                 "posted_docname", "resolved_erp_account", "resolved_party",
                 "resolved_route"],
     )
@@ -95,7 +98,7 @@ def _find(company: str | None) -> list[dict]:
         if _ACCOUNT_HINT.lower() not in (row.resolved_erp_account or "").lower():
             continue
 
-        run_company = frappe.db.get_value("Cashew Import Run", row.parent, "company")
+        run_company = frappe.db.get_value("Cashew Import Run", row.import_run, "company")
         if company and run_company != company:
             continue
 
@@ -107,7 +110,7 @@ def _find(company: str | None) -> list[dict]:
 
         out.append({
             "row_name":      row.name,
-            "run":           row.parent,
+            "run":           row.import_run,
             "company":       run_company,
             "row_idx":       row.row_idx,
             "raw_amount":    flt(row.raw_amount),
@@ -123,13 +126,13 @@ def _find(company: str | None) -> list[dict]:
 
 def _correct(case: dict) -> None:
     run_doc = frappe.get_doc("Cashew Import Run", case["run"])
-    child = next((r for r in run_doc.import_rows if r.row_idx == case["row_idx"]), None)
+    child = next((r for r in get_run_rows(run_doc.name) if r.row_idx == case["row_idx"]), None)
     if child is None:
         print(f"  SKIP {case['journal_entry']}: row {case['row_idx']} not found on "
               f"{case['run']}")
         return
 
-    row = _row_to_dict(child)
+    row = row_to_dict(child)
     row["raw_amount"] = _CORRECT_AMOUNT
     # PKR against a PKR company, so the rate stays 1.0 and base tracks raw.
     if flt(row.get("exchange_rate")) in (0.0, 1.0):

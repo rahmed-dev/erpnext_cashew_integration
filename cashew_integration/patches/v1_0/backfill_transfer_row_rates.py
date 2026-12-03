@@ -24,7 +24,7 @@ def execute():
             "txn_type": "Transfer",
             "posted_docname": ["is", "set"],
         },
-        fields=["name", "parent", "row_idx", "raw_amount", "income_flag",
+        fields=["name", "import_run", "row_idx", "raw_amount", "income_flag",
                 "exchange_rate", "base_amount", "posted_doctype",
                 "posted_docname", "resolved_erp_account"],
     )

@@ -64,7 +64,7 @@ def _stamp_rows(doc, status: str, message: str) -> None:
     rows = frappe.get_all(
         "Cashew Import Row",
         filters={"posted_docname": doc.name, "posted_doctype": doc.doctype},
-        fields=["name", "parent", "row_idx", "revert_status"],
+        fields=["name", "import_run", "row_idx", "revert_status"],
     )
     for row in rows:
         # A Superseded row's document was cancelled by an import that replaced it.
@@ -105,7 +105,7 @@ def reconcile_run(run_name: str) -> dict:
 
     rows = frappe.get_all(
         "Cashew Import Row",
-        filters={"parent": run_name, "parenttype": "Cashew Import Run"},
+        filters={"import_run": run_name},
         fields=[
             "name", "row_idx", "txn_date", "raw_amount", "base_amount",
             "posted_doctype", "posted_docname", "validation_status",

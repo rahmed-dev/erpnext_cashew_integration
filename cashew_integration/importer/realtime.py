@@ -1,8 +1,8 @@
 """
 Realtime emission helpers for Cashew Import Run / Row updates.
 
-Frappe doesn't emit per-child-row events on `Cashew Import Row` mutations.
-The SPA (f010 c008) subscribes to the parent `Cashew Import Run` and
+The importer writes `Cashew Import Row` with `frappe.db.set_value`, which emits
+no doc events. The SPA (f010 c008) subscribes to the `Cashew Import Run` and
 expects a synthetic `doc_update` event carrying changed-row patches under
 a `rows` field.
 """

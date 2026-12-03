@@ -29,7 +29,10 @@ from frappe.utils import flt
 
 from cashew_integration.importer.mapping import _lookup_erp_rate
 from cashew_integration.importer.posting import post_transfer_pair
-from cashew_integration.importer.worker import _row_to_dict
+from cashew_integration.cashew_integration.doctype.cashew_import_row.cashew_import_row import (
+    get_run_rows,
+    row_to_dict,
+)
 
 
 def run(apply: bool = False, company: str | None = None):
@@ -70,14 +73,14 @@ def _find_affected(company: str | None) -> list[dict]:
     rows = frappe.get_all(
         "Cashew Import Row",
         filters=filters,
-        fields=["name", "parent", "row_idx", "raw_amount", "source_currency",
+        fields=["name", "import_run", "row_idx", "raw_amount", "source_currency",
                 "posted_docname", "transfer_pair_row_idx", "income_flag",
                 "resolved_erp_account"],
     )
 
     pairs: dict[tuple, list] = {}
     for row in rows:
-        pairs.setdefault((row.parent, row.posted_docname), []).append(row)
+        pairs.setdefault((row.import_run, row.posted_docname), []).append(row)
 
     affected = []
     for (run_name, je_name), legs in sorted(pairs.items()):
@@ -129,12 +132,12 @@ def _find_affected(company: str | None) -> list[dict]:
 
 def _repost(case: dict) -> None:
     run = frappe.get_doc("Cashew Import Run", case["run"])
-    legs = [r for r in run.import_rows if r.row_idx in case["row_indices"]]
+    legs = [r for r in get_run_rows(run.name) if r.row_idx in case["row_indices"]]
     if len(legs) != 2:
         print(f"  SKIP {case['journal_entry']}: expected 2 legs, found {len(legs)}")
         return
 
-    source_row, dest_row = (_row_to_dict(leg) for leg in legs)
+    source_row, dest_row = (row_to_dict(leg) for leg in legs)
     if source_row.get("income_flag") == "true":
         source_row, dest_row = dest_row, source_row
 

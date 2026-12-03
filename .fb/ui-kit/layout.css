@@ -1,0 +1,122 @@
+/* Wireframe kit, layout part (frappe-xpert 5.5.0). Written by hand. Frappe keeps the Desk and
+ * www layout classes in SCSS (frappe/public/scss/desk, common, website), so this file copies
+ * their look with the Espresso tokens of espresso.css. The class names are Frappe's own; the
+ * wf-* classes are the SPA shell and the grid, which have no Frappe class. A wireframe may use
+ * the classes of espresso.css and of this file only (fx fb design wireframes, rule wf/class).
+ * Light and dark come from [data-theme] on <html>, as in Desk. */
+
+html, body { margin: 0; }
+body {
+    font-family: InterVariable, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: var(--text-base);
+    color: var(--ink-gray-8);
+    background: var(--surface-base);
+    line-height: 1.5;
+}
+h1, h2, h3, h4, h5 { color: var(--ink-gray-9); font-weight: var(--font-weight-semibold); margin: 0; }
+p { margin: 0 0 8px; }
+a { color: var(--ink-gray-9); }
+.text-muted { color: var(--ink-gray-5); }
+.small { font-size: var(--text-p-xs); }
+.wf-note { display: block; margin: 4px 0; font-size: var(--text-p-xs); color: var(--ink-gray-5); font-style: italic; }
+
+/* --- grid (Bootstrap names, as Desk and www use them) --- */
+.container { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 16px; }
+.col { flex: 1 1 0; min-width: 0; }
+.col-3 { flex: 0 0 calc(25% - 12px); } .col-4 { flex: 0 0 calc(33.333% - 11px); }
+.col-6 { flex: 0 0 calc(50% - 8px); } .col-8 { flex: 0 0 calc(66.666% - 6px); }
+.col-12 { flex: 0 0 100%; }
+.wf-stack { display: flex; flex-direction: column; gap: 16px; }
+.wf-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* --- Desk page (scss/desk/page.scss) --- */
+.page-head { position: sticky; top: 0; z-index: 6; background: var(--surface-base); border-bottom: 1px solid var(--outline-gray-1); }
+.page-head-content { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 8px 0; gap: 10px; }
+.page-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.title-text { font-size: var(--text-2xl); font-weight: var(--font-weight-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.page-actions { display: flex; align-items: center; gap: 8px; }
+.page-body { padding-top: 16px; padding-bottom: 32px; }
+.page-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.page-wrapper { display: flex; gap: 24px; align-items: flex-start; }
+.layout-side-section { flex: 0 0 200px; display: flex; flex-direction: column; gap: 2px; }
+.layout-main-section-wrapper { flex: 1 1 0; min-width: 0; }
+.layout-main-section { display: flex; flex-direction: column; gap: 16px; }
+.sidebar-item { display: block; padding: 6px 8px; border-radius: var(--radius-sm); color: var(--ink-gray-7); text-decoration: none; }
+.sidebar-item.selected { background: var(--surface-gray-3); color: var(--ink-gray-9); }
+
+/* --- card and widgets (scss/desk/card.scss) --- */
+.frappe-card { background: var(--surface-base); box-shadow: var(--shadow-sm); border-radius: 12px; padding: 16px; }
+.frappe-card-title { font-size: var(--text-lg); font-weight: var(--font-weight-semibold); color: var(--ink-gray-9); margin-bottom: 12px; }
+.frappe-card-description { color: var(--ink-gray-5); font-size: var(--text-sm); margin-bottom: 12px; }
+.widget { background: var(--surface-base); box-shadow: var(--shadow-sm); border-radius: 12px; padding: 12px 16px; }
+.widget-title { font-size: var(--text-sm); color: var(--ink-gray-5); }
+.widget-body { font-size: 24px; font-weight: var(--font-weight-semibold); color: var(--ink-gray-9); }
+.msg-box { text-align: center; padding: 40px 16px; color: var(--ink-gray-5); }
+
+/* --- form (scss/common/form.scss, controls.scss) --- */
+.form-layout { background: var(--surface-base); }
+.form-section { padding: 16px 0; border-bottom: 1px solid var(--outline-gray-1); }
+.section-head { font-size: var(--text-base); font-weight: var(--font-weight-semibold); color: var(--ink-gray-9); margin-bottom: 12px; }
+.section-body { display: flex; gap: 32px; }
+.form-column { flex: 1 1 0; min-width: 0; }
+.frappe-control { margin-bottom: 12px; }
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.control-input { display: block; }
+.control-label { font-size: var(--text-p-xs); color: var(--ink-gray-5); }
+.control-label.reqd::after { content: " *"; color: var(--ink-red-3, #e03636); }
+.form-control { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-4); background: var(--surface-gray-2); color: var(--ink-gray-8); font: inherit; font-size: var(--text-sm); }
+textarea.form-control { height: 80px; padding: 6px 8px; }
+.like-disabled-input { display: flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: var(--radius-4); background: var(--surface-gray-1); color: var(--ink-gray-7); font-size: var(--text-sm); }
+.checkbox { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); }
+.help-box { font-size: var(--text-p-xs); color: var(--ink-gray-5); }
+.form-tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--outline-gray-1); }
+
+/* --- grid (child table) and list view (scss/desk/list.scss) --- */
+.form-grid { border: 1px solid var(--outline-gray-2); border-radius: var(--radius-4); overflow: hidden; }
+.grid-heading-row, .grid-row { display: flex; font-size: var(--text-sm); }
+.grid-heading-row { background: var(--surface-gray-1); color: var(--ink-gray-5); }
+.grid-row { border-top: 1px solid var(--outline-gray-1); }
+.grid-static-col { flex: 1 1 0; padding: 6px 8px; min-width: 0; }
+.frappe-list { border-radius: 12px; box-shadow: var(--shadow-sm); overflow: hidden; background: var(--surface-base); }
+.list-row-head, .list-row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; font-size: var(--text-sm); }
+.list-row-head { background: var(--surface-gray-1); color: var(--ink-gray-5); }
+.list-row { border-top: 1px solid var(--outline-gray-1); }
+.list-row-col { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-subject { flex: 2 1 0; font-weight: var(--font-weight-medium); color: var(--ink-gray-9); }
+
+/* --- dialog, drawn open in place (scss/common/modal.scss) --- */
+.modal-content { max-width: 560px; margin: 24px auto; background: var(--surface-base); border-radius: 12px; box-shadow: var(--shadow-xl, 0 10px 30px rgba(0,0,0,.2)); }
+.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 8px; }
+.modal-title { font-size: var(--text-xl); }
+.modal-body { padding: 8px 20px 16px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; }
+
+/* --- www and portal (templates/web.html, scss/website) --- */
+.navbar { border-bottom: 1px solid var(--outline-gray-1); background: var(--surface-base); }
+.navbar .container { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+.navbar-brand { font-weight: var(--font-weight-semibold); color: var(--ink-gray-9); text-decoration: none; }
+.navbar-nav { display: flex; gap: 16px; }
+.nav-link { color: var(--ink-gray-7); text-decoration: none; }
+.page-content-wrapper { padding: 24px 0 48px; }
+.page-breadcrumbs { margin-bottom: 8px; }
+.page-header-wrapper { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 16px; }
+.page-header h1 { font-size: 28px; }
+.page-header-actions-block { display: flex; gap: 8px; }
+.page_content { display: flex; flex-direction: column; gap: 16px; }
+.sidebar-column { flex: 0 0 220px; }
+.main-column { flex: 1 1 0; min-width: 0; }
+.web-form-wrapper { max-width: 720px; margin: 0 auto; }
+.web-form-head { margin-bottom: 16px; }
+.web-form-title h1 { font-size: 28px; }
+.web-form-introduction { color: var(--ink-gray-6); margin-top: 8px; }
+.web-form { background: var(--surface-base); border: 1px solid var(--outline-gray-1); border-radius: 12px; padding: 24px; }
+.web-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.page-footer, .web-footer { border-top: 1px solid var(--outline-gray-1); padding: 24px 0; color: var(--ink-gray-5); font-size: var(--text-sm); }
+
+/* --- the SPA shell (frappe-ui Sidebar + PageHeader; no Frappe class) --- */
+.wf-shell { display: flex; min-height: 100vh; }
+.wf-sidebar { flex: 0 0 220px; background: var(--surface-sidebar, var(--surface-gray-1)); border-right: 1px solid var(--outline-gray-1); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.wf-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.wf-page-header { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 20px; border-bottom: 1px solid var(--outline-gray-1); }
+.wf-page-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }

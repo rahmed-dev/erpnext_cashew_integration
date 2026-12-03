@@ -1,6 +1,10 @@
 import frappe
 from frappe.model.document import Document
 
+from cashew_integration.cashew_integration.doctype.cashew_import_row.cashew_import_row import (
+    delete_run_rows,
+)
+
 
 _LIFECYCLE_FIELDS = (
     "rows_total", "rows_valid", "rows_posted", "rows_failed", "rows_skipped",
@@ -56,3 +60,7 @@ class CashewImportRun(Document):
                 "journal entries before deleting.",
                 frappe.PermissionError,
             )
+
+        # Rows are a standalone DocType linked by import_run (f015). Delete them
+        # here, before Frappe's link check, so the run itself can go.
+        delete_run_rows(self.name)

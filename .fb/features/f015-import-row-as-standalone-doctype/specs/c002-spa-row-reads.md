@@ -89,7 +89,7 @@ A manual check, because the SPA has no test runner for composables:
   value after a page reload (item 7).
 
 ## Tasks
-- [ ] split the run and row resources in `useRun.js`
-- [ ] `reload()` waits for both; `loading` and `error` as above
-- [ ] `bench build --app cashew_integration`
+- [x] split the run and row resources in `useRun.js`
+- [x] `reload()` waits for both; `loading` and `error` as above
+- [x] `bench build --app cashew_integration`
 - [ ] open an old run and a new run in `/cashew`; check the row count and a bulk party change

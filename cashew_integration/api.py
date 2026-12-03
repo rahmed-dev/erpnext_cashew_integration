@@ -42,6 +42,13 @@ from cashew_integration.importer.validation import (
 from cashew_integration.importer.idempotency import apply_idempotency_guard
 from cashew_integration.importer.realtime import emit_row_update_batch, emit_run_progress
 from cashew_integration.importer.worker import enqueue_run, enqueue_revert
+from cashew_integration.cashew_integration.doctype.cashew_import_row.cashew_import_row import (
+    ROW_DOCTYPE,
+    delete_run_rows,
+    get_run_rows,
+    insert_run_rows,
+    row_to_dict,
+)
 
 
 _REALTIME_ROW_PATCH_FIELDS = (
@@ -106,7 +113,7 @@ def parse_and_preview(run_name: str) -> dict:
     1. Load the attached source file (CSV or SQLite) from the run.
     2. Parse and normalise all rows.
     3. Apply account/category/exchange-rate/party mappings.
-    4. Save rows to the Cashew Import Row child table.
+    4. Replace the run's Cashew Import Row documents with the parsed rows.
     5. Update run counters and status → Parsed.
     6. Return a summary dict suitable for the frontend preview.
 
@@ -139,12 +146,6 @@ def parse_and_preview(run_name: str) -> dict:
 
     # Map
     apply_mappings(rows, run)
-    # Persist rows to child table (replace existing)
-    run.set("import_rows", [])
-    for row in rows:
-        child = run.append("import_rows", {})
-        _dict_to_child(row, child)
-
     run.rows_total = len(rows)
     run.rows_valid = sum(1 for r in rows if r.get("validation_status") == "Valid")
     run.rows_failed = sum(1 for r in rows if r.get("validation_status") == "Error")
@@ -154,6 +155,10 @@ def parse_and_preview(run_name: str) -> dict:
     run.period_start, run.period_end = _compute_txn_period(rows)
     run.status = "Parsed"
     run.save(ignore_permissions=False)
+    # Replace the run's rows. After run.save, so write permission on the run is
+    # checked before any row is written; one transaction covers both.
+    delete_run_rows(run.name)
+    insert_run_rows(run.name, rows)
     frappe.db.commit()
 
     return {
@@ -197,7 +202,7 @@ def validate_import(run_name: str) -> dict:
             frappe.ValidationError,
         )
 
-    rows = [_child_to_dict(r) for r in run.import_rows]
+    rows = [row_to_dict(r) for r in get_run_rows(run.name)]
 
     # Reset queue-time errors so re-validation sees the current state of each row.
     # Only file-structure errors are permanent — they genuinely cannot be fixed
@@ -279,7 +284,7 @@ def validate_import(run_name: str) -> dict:
     for row in rows:
         frappe.db.set_value(
             "Cashew Import Row",
-            {"parent": run.name, "row_idx": row["row_idx"]},
+            {"import_run": run.name, "row_idx": row["row_idx"]},
             {
                 "validation_status":        row.get("validation_status"),
                 "validation_error_code":    row.get("validation_error_code"),
@@ -374,7 +379,7 @@ def arm_import(run_name: str) -> dict:
             frappe.ValidationError,
         )
 
-    rows = [_child_to_dict(r) for r in run.import_rows]
+    rows = [row_to_dict(r) for r in get_run_rows(run.name)]
 
     # Run-level config (raises RUN_CONFIG_MISSING) + strict row validation.
     validate_run_config(run, rows)
@@ -386,7 +391,7 @@ def arm_import(run_name: str) -> dict:
     for row in rows:
         frappe.db.set_value(
             "Cashew Import Row",
-            {"parent": run.name, "row_idx": row["row_idx"]},
+            {"import_run": run.name, "row_idx": row["row_idx"]},
             {
                 "validation_status":        row.get("validation_status"),
                 "validation_error_code":    row.get("validation_error_code"),
@@ -457,7 +462,7 @@ def queue_run(run_name: str) -> dict:
             frappe.ValidationError,
         )
 
-    rows = [_child_to_dict(r) for r in run.import_rows]
+    rows = [row_to_dict(r) for r in get_run_rows(run.name)]
 
     # Queue-time validation
     validate_run_config(run, rows)
@@ -470,7 +475,7 @@ def queue_run(run_name: str) -> dict:
     for row in rows:
         frappe.db.set_value(
             "Cashew Import Row",
-            {"parent": run.name, "row_idx": row["row_idx"]},
+            {"import_run": run.name, "row_idx": row["row_idx"]},
             {
                 "validation_status":        row.get("validation_status"),
                 "validation_error_code":    row.get("validation_error_code"),
@@ -635,24 +640,6 @@ def _read_attached_file(file_url: str) -> bytes:
     return content
 
 
-def _dict_to_child(row: dict, child) -> None:
-    """Copy flat row dict fields onto a child doc, skipping private keys."""
-    skip = {"_note_type", "_transfer_source_name", "_transfer_dest_name"}
-    for k, v in row.items():
-        if k.startswith("_") or k in skip:
-            continue
-        try:
-            child.set(k, v)
-        except Exception:
-            pass
-
-
-def _child_to_dict(child_row) -> dict:
-    """Convert a child doc to a plain dict for the validation/idempotency engines."""
-    fields = [f.fieldname for f in child_row.meta.fields]
-    return {f: child_row.get(f) for f in fields}
-
-
 def _count_error_codes(rows: list[dict]) -> dict:
     counts = {}
     for row in rows:
@@ -689,7 +676,7 @@ def row_explorer_load(run_name: str) -> dict:
 
     rows = [
         {f: r.get(f) for f in _ROW_EXPLORER_FIELDS}
-        for r in run.import_rows
+        for r in get_run_rows(run.name)
     ]
 
     return {
@@ -740,7 +727,7 @@ def row_explorer_set_party(
         frappe.throw(_("row_indices must not be empty."))
 
     updated = []
-    for r in run.import_rows:
+    for r in get_run_rows(run.name):
         if r.row_idx not in target:
             continue
         if r.posted_docname or r.revert_status == "Reverted":
@@ -753,13 +740,18 @@ def row_explorer_set_party(
             r.validation_error_code    = None
             r.validation_error_message = None
         # Re-run party-presence check (no-op when party now set; sets Error if not)
-        row_dict = _child_to_dict(r)
+        row_dict = row_to_dict(r)
         validate_party_present(row_dict)
         for k in ("validation_status", "validation_error_code", "validation_error_message"):
-            r.set(k, row_dict.get(k))
+            r[k] = row_dict.get(k)
+        frappe.db.set_value(ROW_DOCTYPE, r.name, {
+            k: r.get(k) for k in (
+                "resolved_party_type", "resolved_party", "validation_status",
+                "validation_error_code", "validation_error_message",
+            )
+        })
         updated.append({f: r.get(f) for f in _ROW_EXPLORER_FIELDS})
 
-    run.save(ignore_permissions=False)
     frappe.db.commit()
     emit_row_update_batch(run.name, [_row_patch(r) for r in updated])
     return {"updated": updated}
@@ -797,8 +789,9 @@ def row_explorer_set_account(
     if external_account and not frappe.db.exists("Account", external_account):
         frappe.throw(_("Account '{0}' does not exist.").format(external_account))
 
-    # 1. Apply the overrides on the editable target rows.
-    for r in run.import_rows:
+    # 1. Apply the overrides on the editable target rows (in memory; written in 3).
+    rows = get_run_rows(run.name)
+    for r in rows:
         if r.row_idx not in target:
             continue
         if r.posted_docname or r.revert_status == "Reverted":
@@ -814,8 +807,8 @@ def row_explorer_set_account(
     #    by validate_rows_at_queue_time.
     dicts = []
     target_dicts = {}
-    for r in run.import_rows:
-        d = _child_to_dict(r)
+    for r in rows:
+        d = row_to_dict(r)
         if r.row_idx in target and not r.posted_docname:
             d["validation_status"] = ""
             d["validation_error_code"] = None
@@ -829,20 +822,25 @@ def row_explorer_set_account(
     #    so a row that cleared all rules comes back with an empty status — promote
     #    it to Valid (mirrors row_explorer_revalidate).
     updated = []
-    for r in run.import_rows:
+    for r in rows:
         if r.row_idx not in target_dicts:
             continue
         d = target_dicts[r.row_idx]
         if not d.get("validation_status"):
             d["validation_status"] = "Valid"
         for k in ("validation_status", "validation_error_code", "validation_error_message"):
-            r.set(k, d.get(k))
+            r[k] = d.get(k)
+        frappe.db.set_value(ROW_DOCTYPE, r.name, {
+            k: r.get(k) for k in (
+                "resolved_account", "resolved_external_account", "validation_status",
+                "validation_error_code", "validation_error_message",
+            )
+        })
         updated.append({f: r.get(f) for f in _ROW_EXPLORER_FIELDS})
 
-    run.save(ignore_permissions=False)
     frappe.db.commit()
     emit_row_update_batch(
-        run.name, [_row_patch(r) for r in run.import_rows if r.row_idx in target_dicts]
+        run.name, [_row_patch(r) for r in rows if r.row_idx in target_dicts]
     )
     return {"updated": updated}
 
@@ -867,13 +865,13 @@ def row_explorer_revalidate(
     target = set(parsed) if parsed is not None else None
 
     revalidated = []
-    for r in run.import_rows:
+    for r in get_run_rows(run.name):
         if target is not None and r.row_idx not in target:
             continue
         if r.posted_docname or r.validation_status == "Skipped":
             continue
 
-        row_dict = _child_to_dict(r)
+        row_dict = row_to_dict(r)
         # Reset prior validation state before re-evaluation
         row_dict["validation_status"]        = ""
         row_dict["validation_error_code"]    = None
@@ -916,12 +914,16 @@ def row_explorer_revalidate(
         # doesn't show "Pending" for re-validated rows that previously read Valid.
         if not row_dict.get("validation_status"):
             row_dict["validation_status"] = "Valid"
-        for k in ("txn_type", "resolved_route",
-                  "validation_status", "validation_error_code", "validation_error_message"):
-            r.set(k, row_dict.get(k))
+        changes = {
+            k: row_dict.get(k) for k in (
+                "txn_type", "resolved_route",
+                "validation_status", "validation_error_code", "validation_error_message",
+            )
+        }
+        r.update(changes)
+        frappe.db.set_value(ROW_DOCTYPE, r.name, changes)
         revalidated.append({f: r.get(f) for f in _ROW_EXPLORER_FIELDS})
 
-    run.save(ignore_permissions=False)
     frappe.db.commit()
     emit_row_update_batch(run.name, [_row_patch(r) for r in revalidated])
     return {"revalidated": revalidated}

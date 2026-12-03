@@ -33,6 +33,10 @@ from cashew_integration.importer.resync import apply_supersessions, screen_resyn
 from cashew_integration.importer.realtime import emit_row_update, emit_run_progress
 from cashew_integration.importer.validation import validate_rows_at_queue_time, validate_run_config
 from cashew_integration.importer.diagnostics import generate_diagnostics_csv
+from cashew_integration.cashew_integration.doctype.cashew_import_row.cashew_import_row import (
+    get_run_rows,
+    row_to_dict,
+)
 
 
 _ROW_PATCH_FIELDS = (
@@ -98,8 +102,8 @@ def _process(run_name: str) -> None:
     frappe.db.commit()
     emit_run_progress(run_name, {"status": "Processing", "started_on": str(run.started_on)})
 
-    # Reload rows from child table
-    rows = [_row_to_dict(r) for r in run.import_rows]
+    # Reload the run's rows
+    rows = [row_to_dict(r) for r in get_run_rows(run_name)]
 
     # Queue-time validation (may raise RUN_CONFIG_MISSING)
     validate_run_config(run, rows)
@@ -364,7 +368,7 @@ def _revert(run_name: str) -> None:
     # Load only rows that have a posted document and haven't been successfully reverted yet.
     rows = frappe.get_all(
         "Cashew Import Row",
-        filters={"parent": run_name, "posted_docname": ["!=", ""]},
+        filters={"import_run": run_name, "posted_docname": ["!=", ""]},
         fields=["name", "row_idx", "posted_doctype", "posted_docname", "revert_status"],
         order_by="row_idx asc",
     )
@@ -446,13 +450,8 @@ def _revert(run_name: str) -> None:
 
 # ── helpers ────────────────────────────────────────────────────────────────────
 
-def _row_to_dict(child_row) -> dict:
-    """Convert a Cashew Import Row child doc to a plain dict the engine can mutate."""
-    return {f: child_row.get(f) for f in child_row.meta.get_fieldnames_with_value()}
-
-
 def _write_row_result(run, row: dict) -> None:
-    """Persist result fields back to the child table row via db.set_value.
+    """Persist result fields back to the row via db.set_value.
 
     Emits a synthetic parent-run `doc_update` carrying the row patch
     so the SPA (c008) can apply per-row updates without polling.
@@ -482,7 +481,7 @@ def _write_row_result(run, row: dict) -> None:
     # The revert lifecycle belongs to reconcile.py and process_revert — the posting
     # path may only add to it. Writing these unconditionally blanks a stamp it does
     # not own: re-queue a Failed run and every "Cancelled Externally" mark reconcile
-    # made would be erased. `if key in row` is not a usable test here — _row_to_dict
+    # made would be erased. `if key in row` is not a usable test here — row_to_dict
     # builds from get_fieldnames_with_value(), so every field is present as None.
     for field in ("revert_status", "revert_error", "supersedes", "superseded_by"):
         if row.get(field):
@@ -490,7 +489,7 @@ def _write_row_result(run, row: dict) -> None:
 
     frappe.db.set_value(
         "Cashew Import Row",
-        {"parent": run.name, "row_idx": row["row_idx"]},
+        {"import_run": run.name, "row_idx": row["row_idx"]},
         patch,
     )
     emit_row_update(run.name, _row_patch(row))

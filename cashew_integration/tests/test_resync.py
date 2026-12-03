@@ -112,7 +112,7 @@ class TestChangeDetection(FrappeTestCase):
         return [{
             "name": "ROW-OLD", "source_pk": "pk-1", "source_hash": source_hash,
             "row_idx": 7, "posted_doctype": "Journal Entry",
-            "posted_docname": "ACC-JV-TEST-0001", "parent": "RUN-OLD",
+            "posted_docname": "ACC-JV-TEST-0001", "import_run": "RUN-OLD",
         }]
 
     def test_same_pk_different_hash_is_tagged_for_resync(self):
@@ -151,7 +151,7 @@ def _tagged(row_idx=1, **over):
     row = {"row_idx": row_idx, "validation_status": "Valid",
            "_resync_of": {"name": "ROW-OLD", "posted_doctype": "Journal Entry",
                           "posted_docname": "ACC-JV-TEST-0001", "row_idx": 7,
-                          "parent": "RUN-OLD"}}
+                          "import_run": "RUN-OLD"}}
     row.update(over)
     return row
 
@@ -253,7 +253,7 @@ class TestApplySupersessions(FrappeTestCase):
     def test_a_transfer_pair_cancels_its_shared_document_once(self):
         prior = {"name": "ROW-OLD", "posted_doctype": "Journal Entry",
                  "posted_docname": "ACC-JV-TEST-0001", "row_idx": 7,
-                 "parent": "RUN-OLD"}
+                 "import_run": "RUN-OLD"}
         legs = [
             {"row_idx": 1, "_resync_of": prior, "posted_doctype": "Journal Entry",
              "posted_docname": "ACC-JV-TEST-0002"},
@@ -326,10 +326,10 @@ class TestTransferPairTagging(FrappeTestCase):
         prior = [
             {"name": "ROW-A", "source_pk": "pk-1", "source_hash": "old-hash",
              "row_idx": 7, "posted_doctype": "Journal Entry",
-             "posted_docname": "ACC-JV-TEST-0001", "parent": "RUN-OLD"},
+             "posted_docname": "ACC-JV-TEST-0001", "import_run": "RUN-OLD"},
             {"name": "ROW-B", "source_pk": "pk-2", "source_hash": "unchanged",
              "row_idx": 8, "posted_doctype": "Journal Entry",
-             "posted_docname": "ACC-JV-TEST-0001", "parent": "RUN-OLD"},
+             "posted_docname": "ACC-JV-TEST-0001", "import_run": "RUN-OLD"},
         ]
 
         with patch("cashew_integration.importer.resync.frappe.db.sql",
@@ -348,7 +348,7 @@ class TestStaleLoanMatcher(FrappeTestCase):
 
     def _row(self, **over):
         base = frappe._dict(
-            name="ROW-1", parent="RUN-1", row_idx=7, raw_amount=150000.0,
+            name="ROW-1", import_run="RUN-1", row_idx=7, raw_amount=150000.0,
             posted_doctype="Journal Entry", posted_docname="ACC-JV-TEST-0001",
             resolved_erp_account="Petty Cash - CS", resolved_party="HC",
             resolved_route="Loan Receivable JE",

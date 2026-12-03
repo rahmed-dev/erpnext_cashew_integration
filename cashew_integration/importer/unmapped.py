@@ -79,7 +79,7 @@ def collect_unmapped(run) -> dict:
     """
     rows = frappe.get_all(
         "Cashew Import Row",
-        filters={"parent": run.name, "parenttype": "Cashew Import Run"},
+        filters={"import_run": run.name},
         fields=[
             "row_idx", "raw_account", "category", "sub_category", "txn_type",
             "source_currency", "income_flag", "title", "note",

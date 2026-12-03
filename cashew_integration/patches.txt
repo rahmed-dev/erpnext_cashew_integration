@@ -7,3 +7,4 @@
 cashew_integration.patches.v1_0.flag_externally_cancelled_rows
 cashew_integration.patches.v1_0.resync_run_counters
 cashew_integration.patches.v1_0.backfill_transfer_row_rates
+cashew_integration.patches.v1_1.backfill_import_row_run

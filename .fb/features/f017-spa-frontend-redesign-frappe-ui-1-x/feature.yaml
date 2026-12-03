@@ -1,7 +1,10 @@
 id: f017
 title: "SPA Frontend Redesign (frappe-ui 1.x)"
-plan_ok: ~
+plan_ok: { date: 2026-12-03, words: yes }
 approved: ~
 source: ~
-questions: []
+questions:
+  - { id: q1, text: "Add a server guard in row_explorer_set_account so it never clears CASHEW_ACCOUNT_NOT_MAPPED / EXTERNAL_ACCOUNT_NOT_MAPPED (the Desk row explorer has the same hole)? Lean: yes.", answer: ~, cid: c001 }
 open_questions: []
+notes:
+  - { date: 2026-12-03, text: "Plan approved; validation FAIL fixed (8 fixes listed in session 2026-12-03). Build NOT approved: Riz held it. Open: c001 server guard question (fx fb ask). Development moves to ~/benches/v16 (dev site rahmed.dev); personal-bench rahmed.dev is production - never migrate or test there. f017 .fb files are uncommitted in personal-bench clone." }

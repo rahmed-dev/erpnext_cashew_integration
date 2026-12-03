@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-kit="frappe-ui" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Fix dialog</title>
+<link rel="stylesheet" href="../../../../ui-kit/espresso.css">
+<link rel="stylesheet" href="../../../../ui-kit/layout.css">
+</head>
+<body>
+<div class="wf-shell">
+<nav class="wf-sidebar" data-ui="FrappeUI.Sidebar"><a class="sidebar-item" href="#">Imports</a><a class="sidebar-item selected" href="#">Run Detail</a><a class="sidebar-item" href="#">Dashboard</a><a class="sidebar-item" href="#">Settings</a></nav>
+<div class="wf-main">
+  <header class="wf-page-header" data-ui="FrappeUI.PageHeader"><h2>CASHEW-IMPORT-2026-000019</h2><button class="es-button" data-variant="solid" data-ui="FrappeUI.Button"><span class="es-button__label">Validate</span></button></header>
+  <main class="wf-page-body">
+
+    <!-- Workbench row table: new Title column after Date -->
+    <div class="frappe-list" data-ui="FrappeUI.ListView">
+      <div class="list-row-head"><span class="list-row-col">#</span><span class="list-row-col">Date</span><span class="list-subject">Title</span><span class="list-row-col">Category</span><span class="list-row-col">Amount</span><span class="list-row-col">Status</span></div>
+      <div class="list-row"><span class="list-row-col">42</span><span class="list-row-col">12 Nov 2026</span><span class="list-subject">Daraz order - headphones</span><span class="list-row-col">Shopping &gt; Electronics</span><span class="list-row-col">-4,500 PKR</span><span class="list-row-col"><span class="es-badge" data-theme="red" data-ui="FrappeUI.Badge">Needs fix</span></span></div>
+      <div class="list-row"><span class="list-row-col">43</span><span class="list-row-col">13 Nov 2026</span><span class="list-subject">Loan to Ahmed</span><span class="list-row-col">Loan Out</span><span class="list-row-col">-20,000 PKR</span><span class="list-row-col"><span class="es-badge" data-theme="red" data-ui="FrappeUI.Badge">Needs fix</span></span></div>
+    </div>
+
+    <!-- Case 1: mapping error (control = mapping). No picker that writes a mapping. -->
+    <div class="modal-content" data-ui="FrappeUI.Dialog">
+      <div class="modal-header"><h3 class="modal-title">Fix row 42</h3></div>
+      <div class="modal-body">
+        <div class="frappe-card" data-ui="FrappeUI.Card">
+          <div class="frappe-card-title">Daraz order - headphones</div>
+          <p>Note: gift for Ali, split with Sara</p>
+          <p>12 Nov 2026 · Shopping &gt; Electronics · Expense · HBL Card · -4,500 PKR</p>
+        </div>
+        <div class="es-alert" role="alert" data-theme="red" data-ui="FrappeUI.Alert"><div class="es-alert__content"><span class="es-alert__title">What is wrong</span><p class="es-alert__description">The category "Shopping &gt; Electronics" has no GL account mapped to it.</p></div></div>
+        <div class="es-alert" role="alert" data-theme="blue" data-ui="FrappeUI.Alert"><div class="es-alert__content"><span class="es-alert__title">What to do</span><p class="es-alert__description">Map this category once in the Unmapped panel. 9 more rows in this run wait on the same mapping.</p></div></div>
+        <p>Code: MAPPING_NOT_FOUND</p>
+      </div>
+      <div class="modal-footer">
+        <button class="es-button" data-variant="ghost" data-ui="FrappeUI.Button"><span class="es-button__label">Cancel</span></button>
+        <button class="es-button" data-variant="solid" data-ui="FrappeUI.Button"><span class="es-button__label">Go to Unmapped panel</span></button>
+      </div>
+    </div>
+
+    <!-- Case 2: party missing (control = party). Only the party controls show. -->
+    <div class="modal-content" data-ui="FrappeUI.Dialog">
+      <div class="modal-header"><h3 class="modal-title">Fix row 43</h3></div>
+      <div class="modal-body">
+        <div class="frappe-card" data-ui="FrappeUI.Card">
+          <div class="frappe-card-title">Loan to Ahmed</div>
+          <p>Note: returns in January</p>
+          <p>13 Nov 2026 · Loan Out · HBL Card · -20,000 PKR</p>
+        </div>
+        <div class="es-alert" role="alert" data-theme="red" data-ui="FrappeUI.Alert"><div class="es-alert__content"><span class="es-alert__title">What is wrong</span><p class="es-alert__description">A loan row needs the person who owes the money. This row has none.</p></div></div>
+        <div class="es-alert" role="alert" data-theme="blue" data-ui="FrappeUI.Alert"><div class="es-alert__content"><span class="es-alert__title">What to do</span><p class="es-alert__description">Pick the customer or supplier this loan belongs to.</p></div></div>
+        <div class="es-tab-buttons" role="radiogroup" data-type="subtle" data-ui="FrappeUI.TabButtons"><button class="es-pill" role="radio" aria-checked="true" data-state="active">Customer</button><button class="es-pill" role="radio" aria-checked="false" data-state="inactive">Supplier</button></div>
+        <div class="frappe-control" data-ui="FrappeUI.Autocomplete"><div class="form-group"><label class="control-label">Customer</label><div class="control-input"><input class="form-control" aria-label="Customer"></div></div></div>
+        <div class="msg-box" data-ui="FrappeUI.ListEmptyState"><p>Could not load customers. Retry</p></div>
+        <p>Code: LOAN_PARTY_MISSING</p>
+      </div>
+      <div class="modal-footer">
+        <button class="es-button" data-variant="ghost" data-ui="FrappeUI.Button"><span class="es-button__label">Cancel</span></button>
+        <button class="es-button" data-variant="solid" data-ui="FrappeUI.Button"><span class="es-button__label">Save and check</span></button>
+      </div>
+    </div>
+
+  </main>
+</div>
+</div>
+</body>
+</html>

@@ -17,6 +17,11 @@ Test 3 — Idempotency re-run → Skipped: replay the same run data through
 Run:  bench --site work.local run-tests --module cashew_integration.tests.test_integration
 """
 import frappe
+
+from cashew_integration.cashew_integration.doctype.cashew_import_row.cashew_import_row import (
+    get_run_rows,
+    insert_run_rows,
+)
 from frappe.tests.utils import FrappeTestCase
 
 from cashew_integration.importer.mapping import apply_mappings
@@ -160,7 +165,7 @@ class TestImportIntegration(FrappeTestCase):
         for run_name in frappe.get_all(
             "Cashew Import Run", filters={"company": COMPANY}, pluck="name"
         ):
-            frappe.db.delete("Cashew Import Row", {"parent": run_name})
+            frappe.db.delete("Cashew Import Row", {"import_run": run_name})
             frappe.db.delete("Cashew Import Run", {"name": run_name})
         frappe.db.commit()
 
@@ -209,17 +214,11 @@ class TestImportIntegration(FrappeTestCase):
             "status":                   "Queued",
             "rows_total":               len(rows),
         })
-        for row in rows:
-            child = run.append("import_rows", {})
-            skip = {"income_flag"}
-            for k, v in row.items():
-                if k.startswith("_") or k in skip:
-                    continue
-                try:
-                    child.set(k, v)
-                except Exception:
-                    pass
         run.insert(ignore_permissions=True, ignore_mandatory=True)
+        insert_run_rows(
+            run.name,
+            [{k: v for k, v in row.items() if k != "income_flag"} for row in rows],
+        )
         frappe.db.commit()
         self._track("Cashew Import Run", run.name)
         return run
@@ -289,7 +288,7 @@ class TestImportIntegration(FrappeTestCase):
                          f"{run.rows_failed} row(s) failed unexpectedly.")
 
         # Verify actual JE documents exist and are submitted
-        for child in run.import_rows:
+        for child in get_run_rows(run.name):
             if child.posted_doctype == "Journal Entry":
                 self._track("Journal Entry", child.posted_docname)
                 je = frappe.get_doc("Journal Entry", child.posted_docname)
@@ -311,7 +310,7 @@ class TestImportIntegration(FrappeTestCase):
 
         self.assertEqual(run.status, "Completed")
         self.assertEqual(run.rows_failed, 0)
-        posted_names = {c.posted_docname for c in run.import_rows if c.posted_docname}
+        posted_names = {c.posted_docname for c in get_run_rows(run.name) if c.posted_docname}
         self.assertEqual(len(posted_names), 1,
                          "Both Transfer legs must reference the same single JV.")
         jv_name = next(iter(posted_names))
@@ -334,7 +333,7 @@ class TestImportIntegration(FrappeTestCase):
 
         self.assertEqual(run.status, "Completed")
         self.assertEqual(run.rows_failed, 0)
-        for child in run.import_rows:
+        for child in get_run_rows(run.name):
             if child.posted_doctype == "Journal Entry":
                 self._track("Journal Entry", child.posted_docname)
                 je = frappe.get_doc("Journal Entry", child.posted_docname)
@@ -369,7 +368,7 @@ class TestImportIntegration(FrappeTestCase):
                          f"{run.rows_failed} row(s) failed unexpectedly.")
         self.assertGreaterEqual(run.rows_posted, 1)
 
-        for child in run.import_rows:
+        for child in get_run_rows(run.name):
             if child.posted_doctype and child.posted_docname:
                 self._track(child.posted_doctype, child.posted_docname)
             self.assertNotEqual(child.validation_status, "Failed",
@@ -391,7 +390,7 @@ class TestImportIntegration(FrappeTestCase):
         self.assertEqual(run1.status, "Completed")
 
         # Track JEs for cleanup
-        for child in run1.import_rows:
+        for child in get_run_rows(run1.name):
             if child.posted_doctype and child.posted_docname:
                 self._track(child.posted_doctype, child.posted_docname)
 
@@ -408,7 +407,7 @@ class TestImportIntegration(FrappeTestCase):
         self.assertEqual(run2.rows_posted, 0,
                          "No rows should be posted on re-run.")
 
-        for child in run2.import_rows:
+        for child in get_run_rows(run2.name):
             self.assertEqual(child.validation_status, "Skipped")
             self.assertEqual(child.is_duplicate, 1)
             self.assertIsNotNone(child.posted_docname,
@@ -444,7 +443,7 @@ class TestImportIntegration(FrappeTestCase):
                          f"Run should be Completed, got '{run.status}'.")
         self.assertEqual(run.rows_failed, 0,
                          f"{run.rows_failed} External Transfer row(s) failed.")
-        for child in run.import_rows:
+        for child in get_run_rows(run.name):
             if child.posted_doctype == "Journal Entry":
                 self._track("Journal Entry", child.posted_docname)
                 je = frappe.get_doc("Journal Entry", child.posted_docname)

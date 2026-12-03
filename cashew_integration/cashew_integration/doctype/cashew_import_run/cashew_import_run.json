@@ -34,9 +34,7 @@
   "finished_on",
   "diagnostics_file",
   "notes_section",
-  "notes",
-  "section_break_rows",
-  "import_rows"
+  "notes"
  ],
  "fields": [
   {
@@ -227,22 +225,10 @@
    "fieldname": "notes",
    "fieldtype": "Long Text",
    "label": "Notes"
-  },
-  {
-   "fieldname": "section_break_rows",
-   "fieldtype": "Section Break",
-   "label": "Import Rows"
-  },
-  {
-   "fieldname": "import_rows",
-   "fieldtype": "Table",
-   "label": "Import Rows",
-   "options": "Cashew Import Row",
-   "no_copy": 1
   }
  ],
  "links": [],
- "modified": "2026-04-11 02:32:32.937998",
+ "modified": "2026-12-03 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "Cashew Integration",
  "name": "Cashew Import Run",
