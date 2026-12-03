@@ -31,8 +31,8 @@ Riz, as the operator who reviews and posts each import run in the Cashew SPA
 - Loan JEs already post with `party_type` + `party` on the receivable/payable line
   (`_post_loan_je`). That is the JE shape this feature reuses.
 - Party resolution on rows (`resolved_party_type`, `resolved_party`) comes from
-  **f006**, which is built but still `pending-review` (8 components unreviewed).
-  f008 depends on f006 closing first.
+  **f006**. Riz closed f006 as done on 2026-12-03 without a review of c001-c009
+  (see `.fb/archive/f006-*/legacy-feature.yaml`).
 - Revert path (f004) cancels the posted JE. A JE with a reference row cancels the same
   way, and ERPNext restores the invoice outstanding on cancel.
 - SPA Run Detail owns the row-level UX (f010 Decision 7). Link pickers must use the
@@ -80,9 +80,9 @@ Riz, as the operator who reviews and posts each import run in the Cashew SPA
 2. **Row amount > outstanding.** Block, or post the excess to the party as an advance?
 3. **Currency.** Invoice currency different from the wallet currency — the backlog note
    defers cross-currency; not confirmed with Riz.
-4. **f006 first.** f006 must finish review before f008 builds on its party fields.
+4. ~~**f006 first.**~~ Resolved 2026-12-03: f006 closed as done, unreviewed. The f006
+   party and loan code is unreviewed; the f008 build must not assume it is correct.
 5. **Out of this feature, raised in the same session:** a bug-fix batch (Riz to list the
    bugs) and an SPA UI/UX improvement pass (Riz to list pain points). Plan each one as
    its own feature.
-6. **`.fb/` layout.** `fx fb status` refuses: `.fb/` is layout 3 and needs
-   `fx fb migrate` (commit `.fb/` first) before fb-plan can run.
+6. ~~**`.fb/` layout.**~~ Resolved 2026-12-03: `.fb/` migrated to layout 5.

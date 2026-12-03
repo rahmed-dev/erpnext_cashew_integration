@@ -2,9 +2,13 @@
 
 id: f006
 name: Rules Clarity & Party Resolution v2
-status: pending-review
-stage: dev-done
+status: done
+stage: done
 priority: high
+closed_2026_12_03: >
+  Closed as done by Riz on 2026-12-03 without a review of c001-c009. Riz
+  confirmed the code works in daily use. c001-c008 were built but never
+  reviewed; c009 had no recorded stage.
 owner: bmad-fb-orch
 
 goal: >
