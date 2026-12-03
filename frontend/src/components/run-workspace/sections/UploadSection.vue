@@ -1,6 +1,6 @@
 <script setup>
 import { reactive, ref, computed } from 'vue';
-import { Button, Input, toast, frappeRequest } from 'frappe-ui';
+import { Button, DatePicker, toast, frappeRequest, FormLabel } from 'frappe-ui';
 
 import CompanyPicker from '@/components/run-workspace/upload/CompanyPicker.vue';
 import CsvDropzone from '@/components/run-workspace/upload/CsvDropzone.vue';
@@ -112,7 +112,7 @@ async function onParse() {
 
 <template>
   <div class="space-y-4 max-w-2xl">
-    <section class="rounded-lg border border-gray-200 bg-white p-5 space-y-4">
+    <section class="rounded-6 border border-gray-200 bg-white p-5 space-y-4">
       <header>
         <h2 class="text-base font-semibold text-gray-900">New Import</h2>
         <p class="text-sm text-gray-500 mt-1">
@@ -122,13 +122,13 @@ async function onParse() {
       </header>
 
       <div>
-        <label class="text-sm font-medium text-gray-700 block mb-1">Company</label>
+        <FormLabel label="Company" class="mb-1" />
         <CompanyPicker v-model="form.company" />
       </div>
 
       <div>
-        <label class="text-sm font-medium text-gray-700 block mb-1">Source</label>
-        <div class="inline-flex gap-1 rounded-lg border border-gray-200 p-0.5 bg-gray-50">
+        <FormLabel label="Source" class="mb-1" />
+        <div class="inline-flex gap-1 rounded-6 border border-gray-200 p-0.5 bg-gray-50">
           <Button
             v-for="opt in ['CSV', 'SQLite']"
             :key="opt"
@@ -142,16 +142,18 @@ async function onParse() {
       </div>
 
       <div v-if="isSqlite" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label class="text-sm font-medium text-gray-700 block mb-1">From date (optional)</label>
-          <Input type="date" :modelValue="form.import_from_date || ''"
-            @update:modelValue="(v) => (form.import_from_date = v || null)" />
-        </div>
-        <div>
-          <label class="text-sm font-medium text-gray-700 block mb-1">To date (optional)</label>
-          <Input type="date" :modelValue="form.import_to_date || ''"
-            @update:modelValue="(v) => (form.import_to_date = v || null)" />
-        </div>
+        <DatePicker
+          label="From date (optional)"
+          clearable
+          :modelValue="form.import_from_date || ''"
+          @update:modelValue="(v) => (form.import_from_date = v || null)"
+        />
+        <DatePicker
+          label="To date (optional)"
+          clearable
+          :modelValue="form.import_to_date || ''"
+          @update:modelValue="(v) => (form.import_to_date = v || null)"
+        />
         <p class="text-xs text-gray-500 sm:col-span-2">Blank = import whole backup.</p>
         <p v-if="dateWindowInvalid" class="text-xs text-red-600 sm:col-span-2">
           "From" date is after "To" date.
@@ -159,7 +161,7 @@ async function onParse() {
       </div>
 
       <div>
-        <label class="text-sm font-medium text-gray-700 block mb-1">Source file</label>
+        <FormLabel label="Source file" class="mb-1" />
         <CsvDropzone v-model="form.source_file" :source-type="form.source_type" />
       </div>
 

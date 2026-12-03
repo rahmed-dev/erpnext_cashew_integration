@@ -1,45 +1,75 @@
 <script setup>
+/*
+ * PageHeader — f017 c005. A thin wrapper over the frappe-ui page header, so the
+ * pages keep one API (title, subtitle, backRoute, #meta, #actions).
+ *
+ * Desktop: frappe-ui PageHeader, pinned by DesktopShell above the scroll area.
+ * Phone: frappe-ui PageHeaderMobile holds the back button and the title only,
+ * because its side slots are capped at 35% of the width; the meta and the
+ * actions render in the page, just under it.
+ */
+import { useSlots } from 'vue';
+import {
+  Button,
+  PageHeader,
+  PageHeaderBackButton,
+  PageHeaderMobile,
+  PageHeaderMobileTitle,
+  PageHeaderTitle,
+} from 'frappe-ui';
 import { useRouter } from 'vue-router';
-import { ChevronLeft } from 'lucide-vue-next';
+import { useIsMobile } from '@/state/useIsMobile';
 
 const props = defineProps({
   title: { type: String, required: true },
   subtitle: { type: String, default: null },
   backRoute: { type: String, default: null },
-  border: { type: Boolean, default: true },
 });
 
+const slots = useSlots();
 const router = useRouter();
+const isMobile = useIsMobile();
+
 function goBack() {
   if (props.backRoute) router.push(props.backRoute);
 }
 </script>
 
 <template>
-  <header
-    :class="[
-      'flex flex-wrap items-center gap-3 py-4',
-      border ? 'border-b border-gray-200 mb-4' : '',
-    ]"
-  >
-    <button
-      v-if="backRoute"
-      type="button"
-      class="h-8 w-8 rounded-md hover:bg-gray-100 flex items-center justify-center text-gray-600"
-      :aria-label="`Back to ${backRoute}`"
-      @click="goBack"
+  <template v-if="isMobile">
+    <PageHeaderMobile>
+      <template v-if="backRoute" #prefix>
+        <PageHeaderBackButton :fallback-route="backRoute" label="Back" />
+      </template>
+      <PageHeaderMobileTitle :title="title" />
+    </PageHeaderMobile>
+    <div
+      v-if="subtitle || slots.meta || slots.actions"
+      class="flex flex-wrap items-center gap-2 pb-3"
     >
-      <ChevronLeft :size="18" />
-    </button>
-    <div class="flex-1 min-w-0">
-      <h1 class="text-[24px] leading-tight font-semibold tracking-[-0.01em] truncate">{{ title }}</h1>
-      <p v-if="subtitle" class="text-[13px] text-gray-500 mt-0.5">{{ subtitle }}</p>
+      <p v-if="subtitle" class="w-full text-sm text-ink-gray-5">{{ subtitle }}</p>
+      <slot name="meta" />
+      <div v-if="slots.actions" class="ml-auto flex flex-wrap items-center gap-2">
+        <slot name="actions" />
+      </div>
     </div>
-    <div v-if="$slots.meta" class="flex items-center gap-2 order-2 md:order-none">
+  </template>
+
+  <PageHeader v-else>
+    <div class="flex min-w-0 items-center gap-2">
+      <Button
+        v-if="backRoute"
+        variant="ghost"
+        icon="lucide-chevron-left"
+        :aria-label="`Back to ${backRoute}`"
+        @click="goBack"
+      />
+      <PageHeaderTitle :title="title" />
+      <span v-if="subtitle" class="hidden truncate text-sm text-ink-gray-5 lg:inline">{{ subtitle }}</span>
       <slot name="meta" />
     </div>
-    <div v-if="$slots.actions" class="flex items-center gap-2 ml-auto">
+    <div v-if="slots.actions" class="flex shrink-0 items-center gap-2">
       <slot name="actions" />
     </div>
-  </header>
+  </PageHeader>
 </template>

@@ -1,6 +1,5 @@
 <script setup>
-import { Dropdown } from 'frappe-ui';
-import { MoreVertical } from 'lucide-vue-next';
+import { Button, Dropdown } from 'frappe-ui';
 
 defineProps({
   items: { type: Array, required: true }, // [{ label, icon?, action, disabled?, danger?, divider? }]
@@ -22,19 +21,10 @@ function normalize(items) {
 
 <template>
   <Dropdown
-    :placement="align === 'left' ? 'bottom-start' : 'bottom-end'"
+    side="bottom"
+    :align="align === 'left' ? 'start' : 'end'"
     :options="normalize(items)"
   >
-    <template #default="{ open }">
-      <button
-        type="button"
-        class="h-7 w-7 rounded-md hover:bg-gray-100 flex items-center justify-center text-gray-600"
-        :aria-expanded="open"
-        aria-label="More actions"
-        @click.stop
-      >
-        <MoreVertical :size="16" />
-      </button>
-    </template>
+    <Button variant="ghost" icon="lucide-more-vertical" aria-label="More actions" @click.stop />
   </Dropdown>
 </template>

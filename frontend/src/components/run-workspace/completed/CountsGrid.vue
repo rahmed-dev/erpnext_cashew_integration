@@ -27,7 +27,7 @@ const tiles = computed(() => {
     <div
       v-for="t in tiles"
       :key="t.label"
-      class="rounded-lg border border-gray-200 bg-white px-3 py-2"
+      class="rounded-6 border border-gray-200 bg-white px-3 py-2"
     >
       <div class="text-[10px] uppercase tracking-wide text-gray-500">{{ t.label }}</div>
       <div :class="[

@@ -20,51 +20,51 @@ variables (`--surface-modal:#fff`, …) into the base layer. Verified in the bui
 
 ## 2. Z-layer scale — the #1 recurring bug class
 
-frappe-ui overlays render **inline** (Dialog) or **teleport to `body`**
-(Dropdown) with **no z-index of their own**. App chrome that sets a z-index then
-paints *over* the overlay, and the page appears to "bleed through" it.
+> **Revision f017, 2026-12-03 (frappe-ui 1.x).** frappe-ui 1.x sets its own
+> layers, so the app no longer pins overlay classes. The old rule ("overlays own
+> `z-50`; pin `.dropdown-content`, `.dialog-overlay` and `.PopoverContent` to 50
+> in `src/index.css`") applied to frappe-ui 0.1.x, where overlays had no
+> z-index. Those three rules are removed from `src/index.css`.
 
-Fixed, app-wide scale — **do not exceed these tiers**:
+frappe-ui 1.x layers (from the 1.2.0 source):
 
 | Tier | z-index | Used by |
 |------|---------|---------|
 | Table sticky header | `z-10` | `RowsTable` `thead` |
 | In-page chrome | `z-20` – `z-30` | sticky toolbars, filter panels |
 | App nav | `z-40` | sidebar / mobile bottom nav |
-| **Overlays** | **`z-50`** | dropdown menus, dialog overlays, drawers, toasts |
+| Dialogs (frappe-ui) | `z-50` | Dialog overlay and panel |
+| Menus and pickers (frappe-ui) | `z-[100]` | Menu, Dropdown, Popover, Combobox content |
+| Toasts (frappe-ui) | its own fixed layer | ToastProvider |
 
-Enforced globally in `src/index.css`:
-```css
-.dropdown-content { z-index: 50; }  /* frappe-ui Dropdown (portaled to body)        */
-.dialog-overlay   { z-index: 50; }  /* frappe-ui Dialog overlay + panel             */
-.PopoverContent   { z-index: 50; }  /* frappe-ui Popover/Autocomplete (reka portal) */
-```
-**There are THREE overlay portal classes, not two** — every frappe-ui overlay
-ships with **no z-index of its own** and must be pinned here. `.PopoverContent`
-backs `<Popover>` AND `<Autocomplete>` (Autocomplete renders its list through
-Popover). It was the class missed in the first pass: an Autocomplete opened
-*inside* a Dialog rendered **behind** the modal, because `.dialog-overlay` had an
-explicit `z-50` and the popover defaulted to `auto`. Equal `z-50` is deliberate —
-the popover portal mounts after the dialog opens, so DOM order paints it on top.
-When you add a new frappe-ui overlay, grep its source for the portal content
-class and pin it to 50 here; do not assume the two original classes cover it.
+A menu or a picker opened inside a dialog paints above the dialog, because its
+layer is higher. The app sets none of these values.
 
 Rules:
 - Never give in-page chrome a z-index ≥ 50. If a toolbar needs to sit above the
-  table, `z-20`/`z-30` is enough — going to `z-50` puts it over open modals.
-- New overlay-type components get `z-50`, nothing higher.
+  table, `z-20`/`z-30` is enough — `z-50` puts it level with open dialogs.
+- Add no z rule for a frappe-ui overlay. If one paints behind app content, look
+  for app chrome at `z ≥ 50` first.
+- A custom (non-frappe-ui) overlay uses `z-50` if it acts as a dialog, and
+  `z-[100]` if it acts as a menu.
 - Don't add `relative z-*` to a container just to fix a child overlay — the
-  overlay is teleported and won't inherit it; fix the overlay class instead.
+  overlay is teleported and won't inherit it.
 
 ## 3. Rounding scale (rounded design language)
 
+> **Revision f017, 2026-12-03 (frappe-ui 1.x).** frappe-ui 1.x removed the
+> radius aliases `rounded`, `rounded-sm/md/lg/xl/2xl` and uses a numbered
+> scale. The frappe-ui codemod (`tokens-v2 --radius-only`) renamed every class:
+> `rounded` → `rounded-4`, `rounded-md` → `rounded-5`, `rounded-lg` → `rounded-6`.
+> The old table named `rounded-lg` and `rounded`.
+
 | Element | Class |
 |---------|-------|
-| Cards, tables, modals, popovers, panels | `rounded-lg` |
-| Inputs, selects, buttons, **checkboxes** | `rounded` |
+| Cards, tables, modals, popovers, panels | `rounded-6` |
+| Inputs, selects, buttons, **checkboxes** | `rounded-4` |
 | Pills, tags, filter chips, status badges | `rounded-full` |
 
-Native checkboxes must carry `rounded border-gray-300 text-[var(--cs-accent)]
+Native checkboxes must carry `rounded-4 border-gray-300 text-[var(--cs-accent)]
 focus:ring-[var(--cs-accent)]` — square checkboxes break the language.
 
 ## 4. Icons — use the Button slots, never manual margins
@@ -79,10 +79,16 @@ it sits on the text baseline and looks misaligned. This was the toolbar bug.
 
 ## 5. Form controls — prefer frappe-ui over native
 
-- Link/reference selectors → frappe-ui `<Autocomplete>` / `<Link>` with
-  `reference_doctype` (routes through `search_link`, honors `get_query`). See
-  CLAUDE.md "SPA API discipline".
-- Buttons → frappe-ui `<Button>`. Inputs → frappe-ui `<Input>`.
+> **Revision f017, 2026-12-03 (frappe-ui 1.x).** frappe-ui 1.x removed
+> `<Autocomplete>`, `<Input>` and the `frappe-ui/frappe` `<Link>`. The old
+> text named those three.
+
+- Link/reference selectors → the app's `<LinkField :doctype="...">`
+  (`src/components/shared/LinkField.vue`). It wraps frappe-ui `<Combobox>` and
+  routes through `search_link`, so it honors `get_query`. See CLAUDE.md "SPA API
+  discipline".
+- A picker over a fixed list → frappe-ui `<Combobox>` with `:options`.
+- Buttons → frappe-ui `<Button>`. Inputs → frappe-ui `<TextInput>`.
 - Native `<select>` / `<input>` are a last resort; if used, match the rounding +
   border + accent conventions above so they don't read as foreign.
 
@@ -124,5 +130,6 @@ Open posted.)
 
 ---
 *When a styling fix feels like it needs `!important`, a forced background, or a
-z-index above 50 — stop. It's almost certainly §2 (stacking) or §1 (mis-blamed
-transparency). Re-diagnose against this doc first.*
+z-index rule for a frappe-ui overlay — stop. It's almost certainly §2 (app chrome
+at `z ≥ 50`) or §1 (mis-blamed transparency). Re-diagnose against this doc first.*
+*(Revision f017, 2026-12-03: the old line said "a z-index above 50".)*

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-kit="frappe-ui" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Allocate dialog</title>
+<link rel="stylesheet" href="../../../../ui-kit/espresso.css">
+<link rel="stylesheet" href="../../../../ui-kit/layout.css">
+</head>
+<body>
+<div class="wf-shell">
+<nav class="wf-sidebar" data-ui="FrappeUI.Sidebar"><a class="sidebar-item" href="#">Dashboard</a><a class="sidebar-item selected" href="#">Imports</a><a class="sidebar-item" href="#">Settings</a></nav>
+<div class="wf-main">
+  <header class="wf-page-header" data-ui="FrappeUI.PageHeader"><h2>Run CIR-2026-00042 · Run Detail</h2><button class="es-button" data-variant="solid" data-ui="FrappeUI.Button"><span class="es-button__label">Queue run</span></button></header>
+  <main class="wf-page-body">
+    <div class="frappe-list" data-ui="FrappeUI.ListView">
+      <div class="list-row-head"><span class="list-subject">Row</span><span class="list-row-col">Party</span><span class="list-row-col">Amount</span><span class="list-row-col">Allocation</span><span class="list-row-col">Action</span></div>
+      <div class="list-row"><span class="list-subject">#12 DIDO Internet payment</span><span class="list-row-col">DIDO (Customer)</span><span class="list-row-col">550.00 USD</span><span class="list-row-col"><span class="es-badge" data-theme="blue" data-ui="FrappeUI.Badge">2 docs · advance 50</span></span><span class="list-row-col"><button class="es-button" data-variant="subtle" data-ui="FrappeUI.Button"><span class="es-button__label">Allocate</span></button></span></div>
+      <div class="list-row"><span class="list-subject">#13 Hosting bill</span><span class="list-row-col">Hetzner (Supplier)</span><span class="list-row-col">40.00 EUR</span><span class="list-row-col"><span class="es-badge" data-theme="gray" data-ui="FrappeUI.Badge">None</span></span><span class="list-row-col"><button class="es-button" data-variant="subtle" data-ui="FrappeUI.Button"><span class="es-button__label">Allocate</span></button></span></div>
+    </div>
+
+    <div class="modal-content" data-ui="FrappeUI.Dialog">
+      <div class="modal-header"><h3 class="modal-title">Allocate row #12 · DIDO (Customer) · 550.00 USD</h3></div>
+      <div class="modal-body">
+        <div class="es-alert" role="alert" data-theme="blue" data-ui="FrappeUI.Alert"><div class="es-alert__content"><span class="es-alert__title">Open Sales Invoices of DIDO in company NStack</span><p class="es-alert__description">Party currency USD. Enter the amount this row pays on each invoice. The rest posts as an advance.</p></div></div>
+        <div class="frappe-list" data-ui="FrappeUI.ListView">
+          <div class="list-row-head"><span class="list-subject">Document</span><span class="list-row-col">Date</span><span class="list-row-col">Outstanding</span><span class="list-row-col">Allocate</span></div>
+          <div class="list-row"><span class="list-subject">SINV-001</span><span class="list-row-col">2026-10-01</span><span class="list-row-col">300.00</span><span class="list-row-col"><div class="frappe-control" data-ui="FrappeUI.TextInput"><div class="form-group"><label class="control-label">Amount for SINV-001</label><div class="control-input"><input class="form-control" aria-label="Amount for SINV-001" value="300.00"></div></div></div></span></div>
+          <div class="list-row"><span class="list-subject">SINV-002</span><span class="list-row-col">2026-11-01</span><span class="list-row-col">450.00</span><span class="list-row-col"><div class="frappe-control" data-ui="FrappeUI.TextInput"><div class="form-group"><label class="control-label">Amount for SINV-002</label><div class="control-input"><input class="form-control" aria-label="Amount for SINV-002" value="200.00"></div></div></div></span></div>
+        </div>
+        <div class="msg-box" data-ui="FrappeUI.ListEmptyState"><p>When the party has no open document: "DIDO has no open Sales Invoice in NStack."</p></div>
+      </div>
+      <div class="modal-footer">
+        <span class="es-badge" data-theme="gray" data-ui="FrappeUI.Badge">Allocated 500.00 · Advance 50.00</span>
+        <button class="es-button" data-variant="subtle" data-ui="FrappeUI.Button"><span class="es-button__label">Clear all</span></button>
+        <button class="es-button" data-variant="solid" data-ui="FrappeUI.Button"><span class="es-button__label">Save</span></button>
+      </div>
+    </div>
+  </main>
+</div>
+</div>
+</body>
+</html>

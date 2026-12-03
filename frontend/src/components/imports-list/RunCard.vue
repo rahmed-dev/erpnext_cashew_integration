@@ -16,7 +16,7 @@ function open() { router.push(`/runs/${props.row.name}`); }
 
 <template>
   <article
-    class="border border-gray-200 rounded-lg p-3.5 bg-white space-y-2 cursor-pointer"
+    class="border border-gray-200 rounded-6 p-3.5 bg-white space-y-2 cursor-pointer"
     :class="pulse ? 'pulse-card' : ''"
     @click="open"
   >

@@ -1,7 +1,6 @@
 <script setup>
 import { ref, watchEffect, onMounted } from 'vue';
-import { Autocomplete } from 'frappe-ui';
-import { createResource } from 'frappe-ui';
+import { Combobox, createResource } from 'frappe-ui';
 
 const props = defineProps({ modelValue: { type: String, default: null } });
 const emit = defineEmits(['update:modelValue', 'visible']);
@@ -34,7 +33,7 @@ function onUpdate(v) {
 </script>
 
 <template>
-  <Autocomplete
+  <Combobox
     v-if="companies.length > 1"
     :modelValue="value"
     :options="companies"

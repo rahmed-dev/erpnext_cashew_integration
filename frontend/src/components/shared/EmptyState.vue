@@ -34,7 +34,7 @@ function run(item) {
     <h2 class="text-lg font-semibold text-gray-900">{{ title }}</h2>
     <p v-if="body" class="text-sm text-gray-600 mt-1 max-w-md">{{ body }}</p>
     <div v-if="primary || secondary" class="flex items-center gap-2 mt-5">
-      <Button v-if="primary" variant="solid" theme="accent" @click="run(primary)">{{ primary.label }}</Button>
+      <Button v-if="primary" variant="solid" @click="run(primary)">{{ primary.label }}</Button>
       <Button v-if="secondary" variant="ghost" @click="run(secondary)">{{ secondary.label }}</Button>
     </div>
   </div>

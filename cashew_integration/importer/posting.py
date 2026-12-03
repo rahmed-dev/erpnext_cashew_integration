@@ -16,7 +16,12 @@ Callers must wrap individual rows in try/except and record per-row failures.
 import frappe
 from frappe.utils import flt
 
+from cashew_integration.importer import allocation
 from cashew_integration.importer.errors import set_row_validation_error
+
+# Routes whose row may pay open documents (f008). Each has a party on its
+# receivable / payable side; see allocation.ELIGIBLE.
+_ALLOCATABLE_ROUTES = ("Journal Entry", "Loan Receivable JE", "Loan Payable JE")
 
 
 # ── public dispatcher ──────────────────────────────────────────────────────────
@@ -31,6 +36,8 @@ def post_row(row: dict, run) -> tuple[str, str]:
     cost_center      = frappe.get_cached_value("Company", run.company, "cost_center")
     route = row["resolved_route"]
 
+    if row.get("_allocations") and route in _ALLOCATABLE_ROUTES:
+        return _post_allocated_je(row, run)
     if route == "Journal Entry":
         return _post_journal_entry(row, run)
     if route == "Transfer JV":
@@ -108,6 +115,50 @@ def _post_journal_entry(row: dict, run):
                 "account_currency":           src_cur,
             },
         ],
+    })
+    je.insert()
+    je.submit()
+    return "Journal Entry", je.name
+
+
+# ── 1b. Allocated Journal Entry (f008: the row pays open documents) ──────────
+
+def _post_allocated_je(row: dict, run):
+    """One JE: the bank line, one party line per allocated document (with its
+    reference), an advance line for the rest, and the exchange difference line.
+
+    Replaces the income / expense line (or the single loan line): the money goes to
+    the party's receivable or payable account, where it settles the documents.
+    """
+    src_cur = row["source_currency"]
+    cmp_cur = frappe.get_cached_value("Company", run.company, "default_currency")
+    side    = allocation.cash_side(row)
+
+    bank_line = {
+        "account":                    row["resolved_erp_account"],
+        f"{side}_in_account_currency": abs(flt(row["raw_amount"])),
+        "exchange_rate":              flt(row.get("exchange_rate") or 1),
+        "account_currency":           src_cur,
+    }
+    lines = [bank_line, *allocation.build_allocated_lines(row, run.company)]
+    difference = allocation.exchange_difference_line(lines, run.company)
+    if difference:
+        lines.append(difference)
+
+    refs = ", ".join(a["reference_name"] for a in row["_allocations"])
+    je = frappe.get_doc({
+        "doctype":           "Journal Entry",
+        "company":           run.company,
+        "posting_date":      row["txn_date"],
+        "multi_currency":    int(any(ln["account_currency"] != cmp_cur for ln in lines)),
+        "remark":            (
+            f"Cashew Import: {row['category']} | {row.get('title', '')} | pays {refs} | "
+            f"{row['month_key']} | run:{run.name}"
+        ),
+        "cashew_import_run": run.name,
+        "cashew_row_hash":   row["source_hash"],
+        "cashew_row_idx":    row["row_idx"],
+        "accounts":          lines,
     })
     je.insert()
     je.submit()

@@ -98,7 +98,7 @@ function subOf(it) {
     :is="clickable ? 'button' : 'div'"
     :type="clickable ? 'button' : undefined"
     :class="[
-      'rounded-lg border border-gray-200 bg-white p-2 text-left w-full block',
+      'rounded-6 border border-gray-200 bg-white p-2 text-left w-full block',
       clickable && !loading
         ? 'cursor-pointer hover:border-[var(--cs-accent)] hover:shadow-sm transition'
         : '',
@@ -113,7 +113,7 @@ function subOf(it) {
          the first screen spent on chrome rather than figures — worst on a phone,
          where the tiles stack two-up and the rows multiply. -->
     <div class="flex items-center gap-1 min-w-0">
-      <span class="shrink-0 inline-flex items-center justify-center w-4 h-4 rounded bg-[var(--cs-accent-50)] text-[var(--cs-accent)]">
+      <span class="shrink-0 inline-flex items-center justify-center w-4 h-4 rounded-4 bg-[var(--cs-accent-50)] text-[var(--cs-accent)]">
         <component :is="icon" :size="10" />
       </span>
       <span class="text-[10px] text-gray-500 uppercase tracking-wide truncate min-w-0">{{ label }}</span>
@@ -133,7 +133,7 @@ function subOf(it) {
     <Teleport to="body">
       <div
         v-if="showPanel"
-        class="rounded-lg border border-gray-200 bg-white shadow-lg p-3 pointer-events-none"
+        class="rounded-6 border border-gray-200 bg-white shadow-lg p-3 pointer-events-none"
         :style="tooltipStyle"
       >
         <div class="flex items-center justify-between gap-3 mb-2 pb-2 border-b border-gray-100">

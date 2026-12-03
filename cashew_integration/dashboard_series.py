@@ -35,7 +35,7 @@ from datetime import date
 
 import frappe
 from frappe.query_builder.functions import Sum
-from frappe.utils import add_days, add_months, add_to_date, get_last_day, getdate
+from frappe.utils import add_days, add_months, add_to_date, get_last_day, getdate, nowdate
 
 # The automatic ladder, by period span. Beyond the first threshold a daily
 # bucket set is too dense to read and too large to ship; beyond the second, a
@@ -741,7 +741,15 @@ def budget_cycles(company: str, start: str, end: str) -> list[dict]:
         # which direction counts as progress, so the flip belongs here, once,
         # rather than in each of the two surfaces that read this block.
         sign = -1 if budget["is_income"] else 1
+        # f017 (Riz, manual test): a period that ends in the future (This Fiscal
+        # Year) listed every week to its end, and the empty future weeks counted
+        # as finished cycles under the limit ("18 of 52"). A cycle that has not
+        # started yet is dropped; one that has not ended yet is still running.
+        today = getdate(nowdate())
+        cycles = [c for c in cycles if getdate(c["start"]) <= today]
         for cycle in cycles:
+            if getdate(cycle["end"]) > today:
+                cycle["partial"] = True
             cycle_start = getdate(cycle["start"])
             cycle_end = getdate(cycle["end"])
             spent = 0.0
@@ -798,9 +806,14 @@ def _load_budgets(company: str) -> list[dict]:
         parent_doctype="Cashew Budget",
         ignore_permissions=False,
     )
+    # f017 (Riz, manual test: "I don't think the spend was 80K"): two Cashew
+    # categories of one budget can map to the same ERP account, which listed the
+    # account twice and counted every GL entry on it twice. One account counts once.
     by_budget: dict[str, list[str]] = {}
     for s in scope:
-        by_budget.setdefault(s.parent, []).append(s.account)
+        accounts = by_budget.setdefault(s.parent, [])
+        if s.account not in accounts:
+            accounts.append(s.account)
 
     return [
         {

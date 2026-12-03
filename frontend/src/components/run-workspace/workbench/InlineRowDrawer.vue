@@ -1,110 +1,258 @@
 <script setup>
-import { ref, computed } from 'vue';
-import { X } from 'lucide-vue-next';
+/*
+ * InlineRowDrawer — the details of one import row.
+ *
+ * f017 (Riz, manual test: "this drawer needs a better organization"). It was a
+ * raw dump of every field name in storage order. It is now:
+ *   - a header with what a reader looks for first (status, type, date, amount);
+ *   - the validation error, with a button into the fix dialog;
+ *   - the ledger notice for a resynced or reverted row (unchanged);
+ *   - labelled sections in plain words: Transaction, Amount, Where it posts,
+ *     Posting; an empty optional field is left out;
+ *   - the source and record fields folded at the end, for a support check;
+ *   - the JSON tab, unchanged.
+ */
+import { ref, computed, watch } from 'vue';
+import { Alert, Button, TabButtons } from 'frappe-ui';
+import StatusPill from '@/components/shared/StatusPill.vue';
+import AmountDisplay from '@/components/shared/AmountDisplay.vue';
 
 const props = defineProps({
   row: { type: [Object, null], default: null },
+  editable: { type: Boolean, default: false },
 });
-const emit = defineEmits(['close']);
+const emit = defineEmits(['close', 'fix']);
 
-const showJson = ref(false);
+const tab = ref('details');
+const showTechnical = ref(false);
+watch(() => props.row?.row_idx, () => { showTechnical.value = false; });
 
-const visibleFields = computed(() => {
-  if (!props.row) return [];
-  return Object.entries(props.row)
-    .filter(([k]) => !k.startsWith('_') && typeof props.row[k] !== 'function')
-    .map(([k, v]) => ({ k, v }));
+const deskSlug = (doctype) => (doctype || '').toLowerCase().replace(/ /g, '-');
+const deskUrl = (doctype, name) => (doctype && name ? `/app/${deskSlug(doctype)}/${encodeURIComponent(name)}` : null);
+
+const companyCurrency = computed(() => props.row?.company_currency || 'PKR');
+const foreign = computed(() => {
+  const r = props.row;
+  return Boolean(r?.source_currency && r.source_currency !== companyCurrency.value);
 });
+
+/** A field line: `link` opens Desk; an empty value hides the line unless `always`. */
+function line(label, value, { link = null, always = false, mono = false } = {}) {
+  const empty = value === null || value === undefined || value === '' || value === 0 && !always;
+  return empty && !always ? null : { label, value: empty ? '—' : value, link, mono };
+}
+const compact = (lines) => lines.filter(Boolean);
+
+const transaction = computed(() => {
+  const r = props.row;
+  if (!r) return [];
+  const category = r.sub_category ? `${r.category} > ${r.sub_category}` : r.category;
+  return compact([
+    line('Title', r.title),
+    line('Note', r.note),
+    line('Date', [r.txn_date, r.raw_txn_time].filter(Boolean).join(' '), { always: true }),
+    line('Type', r.txn_type, { always: true }),
+    line('Category', category, { always: true }),
+    line('Cashew account', r.raw_account, { always: true }),
+    line('Item', r.item_label),
+    line('Transfer pair', r.transfer_pair_row_idx ? `Row ${r.transfer_pair_row_idx}` : null),
+  ]);
+});
+
+const amount = computed(() => {
+  const r = props.row;
+  if (!r) return [];
+  return compact([
+    foreign.value ? line('Exchange rate', `1 ${r.source_currency} = ${r.exchange_rate} ${companyCurrency.value}`) : null,
+  ]);
+});
+
+const posting = computed(() => {
+  const r = props.row;
+  if (!r) return [];
+  const party = r.resolved_party
+    ? `${r.resolved_party}${r.resolved_party_type ? ` (${r.resolved_party_type})` : ''}`
+    : (r.requires_party ? 'Required, not set' : null);
+  return compact([
+    line('Route', r.resolved_route, { always: true }),
+    line('Party', party, { link: deskUrl(r.resolved_party_type, r.resolved_party) }),
+    line('Party from', r.resolved_party ? r.party_source : null),
+    line('GL account', r.resolved_account, { link: deskUrl('Account', r.resolved_account) }),
+    line('Income account', r.resolved_income_account, { link: deskUrl('Account', r.resolved_income_account) }),
+    line('Expense account', r.resolved_expense_account, { link: deskUrl('Account', r.resolved_expense_account) }),
+    line('Cash account', r.resolved_erp_account, { link: deskUrl('Account', r.resolved_erp_account) }),
+    line('External account', r.resolved_external_account, { link: deskUrl('Account', r.resolved_external_account) }),
+    line('Allocations', r.allocations?.length ? `${r.allocations.length} line${r.allocations.length === 1 ? '' : 's'}` : null),
+  ]);
+});
+
+const posted = computed(() => {
+  const r = props.row;
+  if (!r) return [];
+  return compact([
+    line('Document', r.posted_docname ? `${r.posted_doctype}: ${r.posted_docname}` : null, {
+      link: deskUrl(r.posted_doctype, r.posted_docname),
+    }),
+    line('GL date', r.posted_gl_date),
+    line('Revert status', r.revert_status),
+    line('Replaces', r.supersedes, { link: deskUrl(r.posted_doctype || 'Journal Entry', r.supersedes) }),
+    line('Replaced by', r.superseded_by, { link: deskUrl(r.posted_doctype || 'Journal Entry', r.superseded_by) }),
+  ]);
+});
+
+const technical = computed(() => {
+  const r = props.row;
+  if (!r) return [];
+  return compact([
+    line('Import run', r.import_run, { link: deskUrl('Cashew Import Run', r.import_run) }),
+    line('Row index', r.row_idx, { always: true }),
+    line('Row name', r.name, { link: deskUrl('Cashew Import Row', r.name), mono: true }),
+    line('Cashew id', r.source_pk, { mono: true }),
+    line('Source hash', r.source_hash, { mono: true }),
+    line('Edited in Cashew', r.source_modified),
+    line('Month', r.month_key),
+    line('Income flag', r.income_flag),
+    line('Severity', r.validation_severity),
+    line('Created', r.creation),
+    line('Modified', r.modified ? `${r.modified}${r.modified_by ? ` by ${r.modified_by}` : ''}` : null),
+  ]);
+});
+
+const sections = computed(() => [
+  { title: 'Transaction', lines: transaction.value },
+  { title: 'Amount', lines: amount.value, amount: true },
+  { title: 'Where it posts', lines: posting.value },
+  { title: 'Posting', lines: posted.value },
+].filter((s) => s.amount || s.lines.length));
+
+const hasError = computed(() => props.row?.validation_status === 'Error');
 
 const LEDGER_NOTICES = {
-  Resynced: {
-    title: 'Source edited in Cashew — this row replaced an earlier posting',
-    cls: 'bg-sky-50 border-sky-200 text-sky-900',
-  },
-  Superseded: {
-    title: 'Superseded — this row’s document was cancelled and replaced',
-    cls: 'bg-gray-50 border-gray-200 text-gray-700',
-  },
-  'Cancelled Externally': {
-    title: 'Cancelled outside the import — the GL impact is gone',
-    cls: 'bg-red-50 border-red-200 text-red-900',
-  },
-  'Deleted Externally': {
-    title: 'Deleted outside the import — the posted document no longer exists',
-    cls: 'bg-red-50 border-red-200 text-red-900',
-  },
-  'Revert-Failed': {
-    title: 'Revert failed — the document may still be submitted',
-    cls: 'bg-red-50 border-red-200 text-red-900',
-  },
-  'Supersede-Failed': {
-    title: 'Both documents are live — this transaction is counted twice',
-    cls: 'bg-red-50 border-red-200 text-red-900',
-  },
+  Resynced: { title: 'Source edited in Cashew. This row replaced an earlier posting.', theme: 'blue' },
+  Superseded: { title: 'Superseded. This row’s document was cancelled and replaced.', theme: 'gray' },
+  'Cancelled Externally': { title: 'Cancelled outside the import. The GL impact is gone.', theme: 'red' },
+  'Deleted Externally': { title: 'Deleted outside the import. The posted document no longer exists.', theme: 'red' },
+  'Revert-Failed': { title: 'Revert failed. The document may still be submitted.', theme: 'red' },
+  'Supersede-Failed': { title: 'Both documents are live. This transaction is counted twice.', theme: 'red' },
 };
-
-const ledgerNotice = computed(
-  () => (props.row && LEDGER_NOTICES[props.row.revert_status]) || null,
-);
-
-// Supersession is a chain of documents, so show it as documents. Reading a JE name
-// out of a prose sentence in revert_error and pasting it into the Desk URL bar is
-// exactly the friction that makes people skip the check.
-const lineage = computed(() => {
-  const row = props.row;
-  if (!row) return [];
-  const doctype = (row.posted_doctype || 'Journal Entry').toLowerCase().replace(/ /g, '-');
-  return [
-    row.supersedes && { label: 'Replaces', name: row.supersedes, doctype },
-    row.superseded_by && { label: 'Replaced by', name: row.superseded_by, doctype },
-  ].filter(Boolean);
-});
+const ledgerNotice = computed(() => (props.row && LEDGER_NOTICES[props.row.revert_status]) || null);
 </script>
 
 <template>
   <Transition name="drawer">
     <!-- A drawer is an overlay: z-50, not the z-40 app-nav tier. -->
     <div v-if="row" class="fixed inset-0 z-50">
-      <div class="absolute inset-0 bg-black/30" @click="emit('close')" />
-      <aside class="absolute right-0 top-0 bottom-0 w-full sm:w-[480px] bg-white shadow-xl flex flex-col">
-        <header class="px-4 py-3 border-b border-gray-200 flex items-center gap-2">
-          <h2 class="text-base font-semibold text-gray-900">Row #{{ row.row_idx }}</h2>
-          <span class="flex-1" />
-          <button class="h-8 w-8 rounded hover:bg-gray-100 flex items-center justify-center text-gray-500" aria-label="Close" @click="emit('close')"><X :size="16" /></button>
-        </header>
-        <div class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-          <div class="flex items-center gap-2 text-xs">
-            <button :class="['px-2 py-1 rounded', !showJson ? 'bg-gray-100 font-medium' : 'hover:bg-gray-50']" @click="showJson = false">Fields</button>
-            <button :class="['px-2 py-1 rounded', showJson ? 'bg-gray-100 font-medium' : 'hover:bg-gray-50']" @click="showJson = true">JSON</button>
+      <Button
+        variant="ghost"
+        class="!absolute inset-0 !h-full !w-full rounded-none !bg-black/30"
+        aria-label="Close row details"
+        @click="emit('close')"
+      />
+      <aside class="absolute bottom-0 right-0 top-0 flex w-full flex-col bg-surface-base shadow-xl sm:w-[520px]">
+        <header class="border-b border-outline-gray-2 px-5 py-4">
+          <div class="flex items-start gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <h2 class="text-lg font-semibold text-ink-gray-9">Row {{ row.row_idx }}</h2>
+                <StatusPill kind="row-validation" :value="row.validation_status" />
+                <StatusPill v-if="row.txn_type" kind="txn-type" :value="row.txn_type" />
+                <StatusPill v-if="row.revert_status" kind="row-revert" :value="row.revert_status" />
+              </div>
+              <p class="mt-1 truncate text-sm text-ink-gray-6" :title="row.title || row.note">
+                {{ row.title || row.note || 'No title' }}
+              </p>
+              <p class="mt-0.5 text-xs text-ink-gray-5">
+                {{ [row.txn_date, row.raw_account].filter(Boolean).join(' · ') }}
+              </p>
+            </div>
+            <div class="shrink-0 text-right">
+              <AmountDisplay :amount="row.base_amount" :currency="companyCurrency" signed class="text-lg font-semibold" />
+              <div v-if="foreign" class="text-xs text-ink-gray-5">
+                <AmountDisplay :amount="row.raw_amount" :currency="row.source_currency" />
+              </div>
+            </div>
+            <Button variant="ghost" icon="lucide-x" aria-label="Close" @click="emit('close')" />
           </div>
+        </header>
+
+        <div class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <Alert
+            v-if="hasError"
+            theme="red"
+            title="What is wrong"
+            :description="row.validation_error_message || 'The importer could not use this row.'"
+          >
+            <template v-if="editable" #actions>
+              <Button variant="solid" theme="red" size="sm" label="Fix this row" @click="emit('fix', row)" />
+            </template>
+          </Alert>
 
           <!-- A resync cancels a submitted document and posts a replacement. That is
-               the one thing in this drawer a person must not have to piece together
-               from a status column and a raw field dump. -->
-          <div
-            v-if="ledgerNotice"
-            :class="['rounded-lg border p-2.5 text-xs leading-relaxed', ledgerNotice.cls]"
-          >
-            <p class="font-medium">{{ ledgerNotice.title }}</p>
-            <p class="mt-0.5">{{ row.revert_error }}</p>
-            <p v-for="l in lineage" :key="l.label" class="mt-1">
-              {{ l.label }}:
-              <a
-                class="underline font-medium"
-                :href="`/app/${l.doctype}/${l.name}`"
-                target="_blank"
-              >{{ l.name }}</a>
-            </p>
-          </div>
+               the one thing here a person must not piece together from a status
+               column and a raw field. -->
+          <Alert v-if="ledgerNotice" :theme="ledgerNotice.theme" :title="ledgerNotice.title" :description="row.revert_error || ''" />
 
-          <pre v-if="showJson" class="text-xs bg-gray-50 border border-gray-200 rounded p-2 overflow-x-auto whitespace-pre-wrap">{{ JSON.stringify(row, null, 2) }}</pre>
+          <TabButtons
+            :options="[{ label: 'Details', value: 'details' }, { label: 'JSON', value: 'json' }]"
+            :modelValue="tab"
+            @update:modelValue="(v) => (tab = v)"
+          />
 
-          <dl v-else class="grid grid-cols-[160px_1fr] gap-y-1.5 text-sm">
-            <template v-for="f in visibleFields" :key="f.k">
-              <dt class="text-gray-500">{{ f.k }}</dt>
-              <dd class="text-gray-900 truncate" :title="String(f.v ?? '')">{{ f.v ?? '—' }}</dd>
-            </template>
-          </dl>
+          <pre
+            v-if="tab === 'json'"
+            class="overflow-x-auto whitespace-pre-wrap rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-3 text-xs"
+          >{{ JSON.stringify(row, null, 2) }}</pre>
+
+          <template v-else>
+            <section
+              v-for="s in sections"
+              :key="s.title"
+              class="rounded-6 border border-outline-gray-2 p-3"
+            >
+              <h3 class="mb-2 text-sm font-semibold text-ink-gray-8">{{ s.title }}</h3>
+              <dl class="grid grid-cols-[9rem_1fr] gap-x-3 gap-y-1.5 text-sm">
+                <template v-if="s.amount">
+                  <dt class="text-ink-gray-5">Amount</dt>
+                  <dd class="text-ink-gray-9">
+                    <AmountDisplay :amount="row.raw_amount" :currency="row.source_currency || companyCurrency" />
+                  </dd>
+                  <template v-if="foreign">
+                    <dt class="text-ink-gray-5">In {{ companyCurrency }}</dt>
+                    <dd class="text-ink-gray-9">
+                      <AmountDisplay :amount="row.base_amount" :currency="companyCurrency" />
+                    </dd>
+                  </template>
+                </template>
+                <template v-for="l in s.lines" :key="l.label">
+                  <dt class="text-ink-gray-5">{{ l.label }}</dt>
+                  <dd :class="['min-w-0 break-words text-ink-gray-9', l.mono && 'font-mono text-xs']">
+                    <a v-if="l.link" :href="l.link" target="_blank" class="text-ink-blue-link hover:underline">{{ l.value }}</a>
+                    <span v-else class="whitespace-pre-line">{{ l.value }}</span>
+                  </dd>
+                </template>
+              </dl>
+            </section>
+
+            <section class="rounded-6 border border-outline-gray-2">
+              <Button
+                variant="ghost"
+                class="w-full !justify-between rounded-6 !px-3"
+                :icon-right="showTechnical ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+                :aria-expanded="showTechnical"
+                label="Source and record"
+                @click="showTechnical = !showTechnical"
+              />
+              <dl v-if="showTechnical" class="grid grid-cols-[9rem_1fr] gap-x-3 gap-y-1.5 px-3 pb-3 text-sm">
+                <template v-for="l in technical" :key="l.label">
+                  <dt class="text-ink-gray-5">{{ l.label }}</dt>
+                  <dd :class="['min-w-0 break-all text-ink-gray-9', l.mono && 'font-mono text-xs']">
+                    <a v-if="l.link" :href="l.link" target="_blank" class="text-ink-blue-link hover:underline">{{ l.value }}</a>
+                    <span v-else>{{ l.value }}</span>
+                  </dd>
+                </template>
+              </dl>
+            </section>
+          </template>
         </div>
       </aside>
     </div>

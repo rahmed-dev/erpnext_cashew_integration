@@ -47,8 +47,8 @@ function isForeign(it) {
 </script>
 
 <template>
-  <Dialog :modelValue="open" @update:modelValue="(v) => emit('update:open', v)" :options="{ size: 'lg' }">
-    <template #body>
+  <Dialog :modelValue="open" @update:modelValue="(v) => emit('update:open', v)" size="lg" bare>
+    <template #default>
       <div class="p-5">
         <header class="mb-4">
           <h2 class="text-base font-semibold text-gray-900">{{ meta.title }}</h2>

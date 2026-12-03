@@ -20,6 +20,9 @@ if (typeof window !== 'undefined') {
 }
 
 setConfig('resourceFetcher', frappeRequest);
+// The fetch interceptor (errors.js) already toasts every failed call; a
+// resource with no onError must not add a second toast.
+setConfig('fallbackErrorHandler', () => {});
 
 router.afterEach((to) => {
   document.title = `${to.meta?.title || 'Cashew'} · Cashew`;
@@ -28,12 +31,9 @@ router.afterEach((to) => {
 const app = createApp(App);
 app.use(router);
 app.use(resourcesPlugin);
-// NOTE: no chart component is registered globally. A global registration is a
-// static import into the entry chunk, which would pull the chart library into
-// first paint on every route — including Imports and Settings, which draw no
-// chart. <CsChart> (f012 c001) loads vue-echarts and the tree-shaken echarts
-// registrations as an async component instead, so the engine downloads only when
-// a chart with data actually mounts.
+// NOTE: no chart component is registered globally. The dashboard charts import
+// frappe-ui/charts (f017 c007) inside the lazily loaded FinanceDashboard route, so
+// echarts downloads only on that page, not at first paint on every route.
 
 installErrorInterceptors();
 

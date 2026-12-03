@@ -43,14 +43,15 @@ export function useRun(runName) {
     onError: () => {},
   });
 
-  async function reload() {
+  /** `silent` skips the loading flag: the busy-run poll must not flash the header. */
+  async function reload({ silent = false } = {}) {
     if (!runName.value) {
       doc.value = null;
       rows.value = [];
       loading.value = false;
       return;
     }
-    loading.value = true;
+    if (!silent) loading.value = true;
     error.value = null;
     const results = await Promise.allSettled([docResource.reload(), rowsResource.reload()]);
     const failed = results.find((r) => r.status === 'rejected');

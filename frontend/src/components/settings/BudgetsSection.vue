@@ -66,7 +66,7 @@ function blockedBy(entry) {
 </script>
 
 <template>
-  <section class="rounded-lg border border-gray-200 bg-white p-5">
+  <section class="rounded-6 border border-gray-200 bg-white p-5">
     <header class="mb-4">
       <h2 class="text-base font-semibold text-gray-900">Budgets</h2>
       <p class="text-sm text-gray-500 mt-1">
@@ -97,7 +97,7 @@ function blockedBy(entry) {
       </span>
     </div>
 
-    <div v-if="state.result" class="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3">
+    <div v-if="state.result" class="mt-4 rounded-6 border border-gray-200 bg-gray-50 p-3">
       <div class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-700">
         <span><b class="tabular-nums">{{ state.result.created }}</b> created</span>
         <span><b class="tabular-nums">{{ state.result.updated }}</b> updated</span>

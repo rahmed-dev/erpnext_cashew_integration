@@ -1,0 +1,10 @@
+id: f018
+title: "Desk Sidebar and Import Run Form Layout"
+plan_ok: { date: 2026-12-03, words: "Approve on build approve" }
+approved: { date: 2026-12-03, words: APprove }
+base: 92947066d3a25c5af1ca673396b0caa804896c56
+baseline: { cashew_integration.tests.test_resync: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 } }
+tested: { date: 2026-12-03, words: Pass }
+source: ~
+questions: []
+open_questions: []

@@ -43,7 +43,7 @@ const toneClass = computed(() => ({
 </script>
 
 <template>
-  <div :class="['rounded-lg border px-4 py-3 flex items-start gap-3', toneClass]">
+  <div :class="['rounded-6 border px-4 py-3 flex items-start gap-3', toneClass]">
     <component :is="meta.Icon" :size="20" class="mt-0.5 shrink-0" />
     <div>
       <div class="text-sm font-semibold">{{ title }}</div>

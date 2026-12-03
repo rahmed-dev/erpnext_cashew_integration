@@ -16,28 +16,22 @@
 //
 // An unfinished cycle is drawn at reduced opacity and labelled, because a
 // half-elapsed month sitting under its limit has not passed anything yet.
+// f017 c007 — the per-cycle bars are a frappe-ui BarChart with the limit as a
+// reference line; a single cycle is a frappe-ui Progress bar.
 import { computed } from 'vue';
-import CsChart from '@/components/shared/CsChart.vue';
+import { Progress } from 'frappe-ui';
+import { ChartCard, BarChart } from 'frappe-ui/charts';
 import AmountDisplay from '@/components/shared/AmountDisplay.vue';
-import {
-  SEMANTIC, CHROME, alpha, accent,
-  moneyAxis, categoryAxis, moneyFormatters, tooltipRow, tooltipTitle,
-} from '@/charts/theme';
-import { selectBudgets, cycleLabel, cyclePercent, reoccurrenceLabel } from '@/utils/budget';
+import { moneyFormat, compactFormat, SERIES_COLOR } from '@/charts/format';
+import { selectBudgets, cycleLabel, cycleAxisLabel, cyclePercent, reoccurrenceLabel } from '@/utils/budget';
 
 const props = defineProps({
-  // `dashboard_summary.budget_cycles`.
   cycles: { type: Array, default: () => [] },
   currency: { type: String, default: 'PKR' },
 });
 
 const limits = computed(() => selectBudgets(props.cycles, { income: false }));
 const hasLimits = computed(() => limits.value.length > 0);
-
-/** Inverted against c009: at or over the limit is the expense hue. */
-function toneFor(percent) {
-  return percent >= 100 ? SEMANTIC.expense : accent().base;
-}
 
 const summaries = computed(() =>
   Object.fromEntries(
@@ -47,7 +41,6 @@ const summaries = computed(() =>
       const closed = list.filter((c) => !c.partial);
       return [budget.budget, {
         spent,
-        // Only finished cycles can be said to have blown the limit.
         blown: closed.filter((c) => cyclePercent(c) >= 100).length,
         closed: closed.length,
         multi: list.length > 1,
@@ -58,123 +51,105 @@ const summaries = computed(() =>
   ),
 );
 
-function seriesOption(budget) {
-  const { money, compact } = moneyFormatters(props.currency);
-  const rows = budget.cycles;
-  const limit = budget.amount || 0;
+const money = computed(() => moneyFormat(props.currency));
+const compact = computed(() => compactFormat(props.currency));
 
-  return {
-    grid: { top: 18, right: 12, bottom: 4, left: 8, containLabel: true },
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'shadow' },
-      formatter: (params) => {
-        if (!params?.length) return '';
-        const cycle = rows[params[0].dataIndex] || {};
-        const percent = cyclePercent(cycle);
-        const over = (cycle.spent || 0) - (cycle.amount || 0);
-        const out = [tooltipTitle(cycleLabel(cycle))];
-        out.push(tooltipRow(dot(toneFor(percent)), 'Spent', money(cycle.spent || 0)));
-        out.push(tooltipRow(dot(CHROME.textFaint), 'Limit', money(cycle.amount || 0)));
-        out.push(tooltipRow(
-          dot('transparent'),
-          over > 0 ? 'Over by' : 'Left',
-          money(Math.abs(over)),
-        ));
-        if (cycle.partial) {
-          out.push(`<div style="color:${CHROME.textFaint};margin-top:4px">Cycle still running</div>`);
-        }
-        return out.join('');
-      },
-    },
-    xAxis: categoryAxis(rows.map(cycleLabel), {
-      axisLabel: { color: CHROME.axis, fontSize: 10, hideOverlap: true },
-    }),
-    yAxis: moneyAxis(props.currency, {
-      axisLabel: { color: CHROME.axis, fontSize: 10, formatter: (v) => compact(v) },
-    }),
-    series: [
-      {
-        type: 'bar',
-        barMaxWidth: 34,
-        data: rows.map((cycle) => ({
-          value: Math.max(0, cycle.spent || 0),
-          itemStyle: {
-            color: toneFor(cyclePercent(cycle)),
-            opacity: cycle.partial ? 0.45 : 1,
-            borderRadius: [3, 3, 0, 0],
-          },
-        })),
-        markLine: {
-          silent: true,
-          symbol: 'none',
-          lineStyle: { color: CHROME.textFaint, type: 'dashed', width: 1 },
-          label: {
-            formatter: `Limit ${compact(limit)}`,
-            color: CHROME.textFaint,
-            fontSize: 10,
-            position: 'insideEndTop',
-          },
-          data: [{ yAxis: limit }],
-        },
-      },
-    ],
-  };
+/** One row per cycle: what was spent, the limit, and what is left or over. */
+function chartRows(budget) {
+  // One bar per budget cycle, on the budget's own grid (Riz, 2026-12-03: a weekly
+  // limit shows the weeks of the chosen period; a monthly limit shows months).
+  return budget.cycles.map((cycle) => {
+    const over = (cycle.spent || 0) - (cycle.amount || 0);
+    return {
+      cycle: cycleAxisLabel(cycle),
+      range: cycleLabel(cycle),
+      spent: cycle.partial ? 0 : Math.max(0, cycle.spent || 0),
+      running: cycle.partial ? Math.max(0, cycle.spent || 0) : 0,
+      limit: cycle.amount || 0,
+      left: over > 0 ? 0 : -over,
+      over: over > 0 ? over : 0,
+      percent: cyclePercent(cycle),
+      partial: !!cycle.partial,
+    };
+  });
+}
+
+/** A bucket that adds up 4 or 5 weekly cycles has its own limit: one flat line
+ *  only when every bar has the same limit, else the limit is a line series. */
+function flatLimit(budget) {
+  const rows = chartRows(budget);
+  return rows.every((r) => Math.abs(r.limit - rows[0].limit) < 0.005);
 }
 
 /**
- * The single-cycle bar, as plain DOM rather than a chart.
- *
- * One value against one threshold is a progress bar; an axis, a grid and a
- * tooltip around a single bar is chrome the reader has to look past. The bar
- * is scaled against the LIMIT, not against the spend, so an overshoot fills it
- * and the amount over is written beside it — a bar rescaled to fit its own
- * overshoot would look identical whether it went over by ten or by ten
- * thousand.
+ * Inverted against the savings card: at or over the limit is the expense hue
+ * (an echarts colour callback per bar). A cycle still running is its own
+ * series, in gray, because it has not finished.
+ */
+function seriesConfig(budget) {
+  const rows = chartRows(budget);
+  return {
+    spent: {
+      label: 'Spent',
+      format: money.value,
+      stackName: 'cycle',
+      echartOptions: {
+        itemStyle: { color: (p) => (rows[p.dataIndex]?.percent >= 100 ? SERIES_COLOR.expense : SERIES_COLOR.accent) },
+      },
+    },
+    running: { label: 'Still running', color: SERIES_COLOR.transfer, format: money.value, stackName: 'cycle' },
+    limit: { label: 'Limit', type: 'line', color: SERIES_COLOR.transfer, format: money.value },
+  };
+}
+const tooltipColumns = computed(() => [
+  { name: 'range', label: 'Cycle' },
+  { name: 'limit', label: 'Limit', format: money.value },
+  { name: 'left', label: 'Left', format: money.value },
+  { name: 'over', label: 'Over by', format: money.value },
+]);
+
+/**
+ * The single cycle is a progress bar, not a one-bar chart: one value against one
+ * threshold. It is scaled against the LIMIT, so an overshoot fills it and the
+ * amount over is written beside it.
  */
 function singleBar(cycle) {
   const percent = cyclePercent(cycle);
   return {
     percent,
-    width: `${Math.min(100, Math.max(0, percent))}%`,
+    value: Math.min(100, Math.max(0, percent)),
     over: (cycle.spent || 0) - (cycle.amount || 0),
-    tone: toneFor(percent),
-    track: alpha(toneFor(percent), 0.12),
   };
-}
-
-function dot(color) {
-  return `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px"></span>`;
 }
 </script>
 
 <template>
-  <div v-if="hasLimits" class="rounded-lg border border-gray-200 bg-white p-4">
+  <ChartCard v-if="hasLimits" class="p-4">
     <header class="mb-3">
-      <h3 class="text-sm font-semibold text-gray-900">Spending limits</h3>
-      <p class="text-xs text-gray-500">Against the limit set in Cashew, never pro-rated</p>
+      <h3 class="text-base font-semibold text-ink-gray-9">Spending limits</h3>
+      <p class="text-sm text-ink-gray-5">Against the limit set in Cashew, never pro-rated</p>
     </header>
 
     <div
       v-for="budget in limits"
       :key="budget.budget"
-      class="border-t border-gray-100 pt-3 mt-3 first:border-t-0 first:pt-0 first:mt-0"
+      class="mt-3 border-t pt-3 first:mt-0 first:border-t-0 first:pt-0"
     >
       <div class="flex items-start justify-between gap-4">
         <div>
-          <div class="text-sm font-medium text-gray-900">{{ budget.label }}</div>
-          <div class="text-xs text-gray-500">
+          <div class="text-sm font-medium text-ink-gray-9">{{ budget.label }}</div>
+          <div class="text-xs text-ink-gray-5">
             <AmountDisplay :amount="budget.amount" :currency="currency" />
             {{ reoccurrenceLabel(budget) }}
           </div>
         </div>
-        <div class="text-right shrink-0">
+        <div class="shrink-0 text-right">
           <AmountDisplay
             :amount="summaries[budget.budget].spent"
             :currency="currency"
             class="text-sm font-semibold"
           />
-          <div class="text-xs text-gray-500 mt-0.5">
+          <div class="mt-0.5 text-xs text-ink-gray-5">
             <template v-if="summaries[budget.budget].multi">
               over the limit in {{ summaries[budget.budget].blown }} of
               {{ summaries[budget.budget].closed }} finished cycles
@@ -184,36 +159,32 @@ function dot(color) {
         </div>
       </div>
 
-      <CsChart
-        v-if="summaries[budget.budget].multi"
-        :option="seriesOption(budget)"
-        :height="220"
-        :aria-label="`Spending against the ${budget.label} limit, one bar per cycle`"
-      />
+      <div v-if="summaries[budget.budget].multi" class="mt-2 h-56">
+        <BarChart
+          :data="chartRows(budget)"
+          x="cycle"
+          :y="flatLimit(budget) ? ['spent', 'running'] : ['spent', 'running', 'limit']"
+          :series-config="seriesConfig(budget)"
+          :tooltip-columns="tooltipColumns"
+          :y-axis="{ format: compact }"
+          :reference-lines="flatLimit(budget) ? [{ value: chartRows(budget)[0]?.limit || 0, label: `Limit ${compact(chartRows(budget)[0]?.limit || 0)}`, dashed: true }] : []"
+        />
+      </div>
 
-      <!-- Single cycle: a progress bar, not a one-bar chart. See singleBar(). -->
       <div v-else-if="summaries[budget.budget].single" class="mt-3">
-        <div
-          class="h-3 w-full overflow-hidden rounded-full"
-          :style="{ background: singleBar(summaries[budget.budget].single).track }"
-        >
-          <div
-            class="h-full rounded-full"
-            :style="{
-              width: singleBar(summaries[budget.budget].single).width,
-              background: singleBar(summaries[budget.budget].single).tone,
-              opacity: summaries[budget.budget].single.partial ? 0.55 : 1,
-            }"
-          />
-        </div>
+        <Progress
+          :value="singleBar(summaries[budget.budget].single).value"
+          size="md"
+          :class="summaries[budget.budget].single.partial ? 'opacity-60' : ''"
+        />
         <div class="mt-1.5 flex items-baseline justify-between text-xs">
-          <span class="text-gray-500">
+          <span class="text-ink-gray-5">
             {{ singleBar(summaries[budget.budget].single).percent.toFixed(0) }}% of the limit
           </span>
           <span
             :class="singleBar(summaries[budget.budget].single).over > 0
-              ? 'text-rose-600 font-medium'
-              : 'text-gray-500'"
+              ? 'font-medium text-ink-red-4'
+              : 'text-ink-gray-5'"
           >
             <AmountDisplay
               :amount="Math.abs(singleBar(summaries[budget.budget].single).over)"
@@ -224,11 +195,11 @@ function dot(color) {
         </div>
       </div>
 
-      <p v-if="summaries[budget.budget].partial" class="mt-2 text-[11px] leading-snug text-gray-500">
+      <p v-if="summaries[budget.budget].partial" class="mt-2 text-xs leading-snug text-ink-gray-5">
         A cycle here runs past the end of the period you are viewing, so it is drawn
-        faded: it has not finished, and a bar under the limit today may still cross
+        in gray: it has not finished, and a bar under the limit today may still cross
         it. The limit shown is the full cycle limit, not a share of it.
       </p>
     </div>
-  </div>
+  </ChartCard>
 </template>

@@ -23,7 +23,7 @@ const barColor = computed(() => props.tone === 'pos' ? 'var(--cs-accent)' : '#33
           <span class="truncate min-w-0">{{ item.account }}</span>
           <AmountDisplay :amount="item.amount" :currency="currency" class="text-gray-700 font-medium tabular-nums shrink-0 ml-2" />
         </div>
-        <div class="h-1 rounded bg-gray-100 overflow-hidden">
+        <div class="h-1 rounded-4 bg-gray-100 overflow-hidden">
           <div
             class="h-full"
             :style="`width: ${total > 0 ? Math.max(2, Math.round((item.amount / total) * 100)) : 0}%; background: ${barColor};`"

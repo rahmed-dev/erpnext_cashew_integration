@@ -19,7 +19,7 @@ const emit = defineEmits(['reload']);
     <CountsGrid :doc="doc" />
     <PostedBreakdown :doc="doc" :rows="rows" />
 
-    <details class="rounded-lg border border-gray-200 bg-white">
+    <details class="rounded-6 border border-gray-200 bg-white">
       <summary class="cursor-pointer text-sm font-medium px-4 py-3 hover:bg-gray-50">Row results</summary>
       <div class="px-4 py-3 border-t border-gray-100">
         <PreviewTable :rows="rows" :currency="doc?.company_currency || 'PKR'" />

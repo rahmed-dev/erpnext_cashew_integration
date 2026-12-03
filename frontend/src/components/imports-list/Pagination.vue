@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
+import { Button } from 'frappe-ui';
 
 const props = defineProps({
   start: { type: Number, required: true },
@@ -30,32 +30,35 @@ function go(p) {
 </script>
 
 <template>
-  <nav v-if="total > length" class="flex items-center justify-between mt-4 text-xs" aria-label="Pagination">
-    <p class="text-gray-500">
+  <nav v-if="total > length" class="mt-4 flex items-center justify-between text-sm" aria-label="Pagination">
+    <p class="text-ink-gray-5">
       Showing {{ start + 1 }}–{{ Math.min(start + length, total) }} of {{ total }}
     </p>
     <div class="flex items-center gap-1">
-      <button
-        class="h-7 w-7 inline-flex items-center justify-center rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-40"
+      <Button
+        variant="ghost"
+        icon="lucide-chevron-left"
         :disabled="currentPage === 1"
         aria-label="Previous page"
         @click="go(currentPage - 1)"
-      ><ChevronLeft :size="14" /></button>
+      />
       <template v-for="(p, idx) in buttons()" :key="`${p}-${idx}`">
-        <button
+        <Button
           v-if="typeof p === 'number'"
-          class="h-7 min-w-[1.75rem] px-2 rounded-md border text-xs"
-          :class="p === currentPage ? 'border-cs-accent bg-cs-accent text-white font-semibold' : 'border-gray-200 hover:bg-gray-50 text-gray-700'"
+          :variant="p === currentPage ? 'solid' : 'ghost'"
+          :label="String(p)"
+          :aria-current="p === currentPage ? 'page' : undefined"
           @click="go(p)"
-        >{{ p }}</button>
-        <span v-else class="px-1 text-gray-400">…</span>
+        />
+        <span v-else class="px-1 text-ink-gray-4">…</span>
       </template>
-      <button
-        class="h-7 w-7 inline-flex items-center justify-center rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-40"
+      <Button
+        variant="ghost"
+        icon="lucide-chevron-right"
         :disabled="currentPage === pageCount"
         aria-label="Next page"
         @click="go(currentPage + 1)"
-      ><ChevronRight :size="14" /></button>
+      />
     </div>
   </nav>
 </template>

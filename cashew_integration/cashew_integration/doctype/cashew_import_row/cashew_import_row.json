@@ -34,6 +34,8 @@
   "resolved_party_type",
   "resolved_party",
   "party_source",
+  "section_allocations",
+  "allocations",
   "title",
   "note",
   "raw_txn_time",
@@ -273,6 +275,19 @@
    "read_only": 1
   },
   {
+   "fieldname": "section_allocations",
+   "fieldtype": "Section Break",
+   "label": "Allocations"
+  },
+  {
+   "description": "Open documents this row pays. Set in SPA Run Detail (Allocate).",
+   "fieldname": "allocations",
+   "fieldtype": "Table",
+   "label": "Allocations",
+   "options": "Cashew Row Allocation",
+   "read_only": 1
+  },
+  {
    "fieldname": "title",
    "fieldtype": "Data",
    "label": "Title",
@@ -393,7 +408,7 @@
  ],
  "istable": 0,
  "links": [],
- "modified": "2026-12-03 18:30:00.000000",
+ "modified": "2026-12-03 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Cashew Integration",
  "name": "Cashew Import Row",

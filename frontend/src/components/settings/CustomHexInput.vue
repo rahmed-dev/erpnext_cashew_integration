@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { Input } from 'frappe-ui';
+import { TextInput, FormLabel } from 'frappe-ui';
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -26,13 +26,13 @@ function onInput(value) {
 
 <template>
   <div class="space-y-1">
-    <label class="text-sm font-medium text-gray-700 block">Custom hex color</label>
+    <FormLabel label="Custom hex color" />
     <div class="flex items-center gap-3">
       <span
-        class="w-9 h-9 rounded-md ring-1 ring-gray-200 shrink-0"
+        class="w-9 h-9 rounded-5 ring-1 ring-gray-200 shrink-0"
         :style="isValid ? `background-color: ${local};` : 'background: repeating-linear-gradient(45deg, #f3f4f6, #f3f4f6 4px, #e5e7eb 4px, #e5e7eb 8px);'"
       />
-      <Input
+      <TextInput
         type="text"
         :modelValue="local"
         placeholder="#4f46e5"

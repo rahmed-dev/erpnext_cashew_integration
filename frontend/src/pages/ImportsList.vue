@@ -2,7 +2,6 @@
 import { reactive, ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { createResource, Button } from 'frappe-ui';
-import { Plus } from 'lucide-vue-next';
 
 import PageHeader from '@/components/shared/PageHeader.vue';
 import FilterBar from '@/components/imports-list/FilterBar.vue';
@@ -214,10 +213,7 @@ const subtitle = computed(() => {
   <div class="px-4 md:px-6 py-6 max-w-7xl mx-auto">
     <PageHeader title="Imports" :subtitle="subtitle">
       <template #actions>
-        <Button variant="solid" theme="accent" @click="router.push('/runs/new')">
-          <template #prefix><Plus :size="14" /></template>
-          New Import
-        </Button>
+        <Button variant="solid" icon-left="lucide-plus" label="New Import" @click="router.push('/runs/new')" />
       </template>
     </PageHeader>
 

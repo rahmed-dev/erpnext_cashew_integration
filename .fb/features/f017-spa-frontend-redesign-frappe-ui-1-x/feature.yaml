@@ -1,10 +1,13 @@
 id: f017
 title: "SPA Frontend Redesign (frappe-ui 1.x)"
 plan_ok: { date: 2026-12-03, words: yes }
-approved: ~
+approved: { date: 2026-12-03, words: APprove }
+base: 92947066d3a25c5af1ca673396b0caa804896c56
+baseline: { cashew_integration.tests.test_budget_sync: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_dashboard_series: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_integration: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_integrity: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_resync: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_sqlite_import: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_unmapped: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 } }
 source: ~
 questions:
-  - { id: q1, text: "Add a server guard in row_explorer_set_account so it never clears CASHEW_ACCOUNT_NOT_MAPPED / EXTERNAL_ACCOUNT_NOT_MAPPED (the Desk row explorer has the same hole)? Lean: yes.", answer: ~, cid: c001 }
+  - { id: q1, text: "Add a server guard in row_explorer_set_account so it never clears CASHEW_ACCOUNT_NOT_MAPPED / EXTERNAL_ACCOUNT_NOT_MAPPED (the Desk row explorer has the same hole)? Lean: yes.", answer: "1. yes", cid: c001, date: 2026-12-03 }
 open_questions: []
 notes:
   - { date: 2026-12-03, text: "Plan approved; validation FAIL fixed (8 fixes listed in session 2026-12-03). Build NOT approved: Riz held it. Open: c001 server guard question (fx fb ask). Development moves to ~/benches/v16 (dev site rahmed.dev); personal-bench rahmed.dev is production - never migrate or test there. f017 .fb files are uncommitted in personal-bench clone." }
+  - { date: 2026-12-03, text: "Build approved 2026-12-03. q1 yes: c001 now adds _MAPPING_ONLY_CODES guard in row_explorer_set_account. f015 still at stage build: plan says build f017 after f015 is built. Dev site rahmed.dev in ~/benches/v16 only." }

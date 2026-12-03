@@ -144,11 +144,11 @@ Manual, because the SPA has no test runner. On the dev site (`~/benches/v16`, si
   without the role (403), stop the bench web worker (network).
 
 ## Tasks
-- [ ] bump `frappe-ui` to 1.2.0; `yarn install`; note each build error
-- [ ] mount the toast provider; rewrite `errors.js`; set `fallbackErrorHandler`
-- [ ] Dialog slots and props in the 7 files
-- [ ] `LinkField` and `CompanyFilter` on `Combobox`; check whether `modelValue` is a plain value or an option object in 1.2.0
-- [ ] `Input` to `TextInput`; `Link` to `LinkField`; Dropdown `side`/`align`; `Spinner`
-- [ ] radius codemod on a copy, review the diff, apply; remove the z rules in `index.css`
-- [ ] update `design-philosophy.md` and the CLAUDE.md summary; grep both for `z-50`, `z > 50`, `Autocomplete`, `<Input`, `rounded-lg` and fix each stale line
+- [x] bump `frappe-ui` to 1.2.0; `yarn install`; note each build error
+- [x] mount the toast provider; rewrite `errors.js`; set `fallbackErrorHandler`
+- [x] Dialog slots and props in the 7 files
+- [x] `LinkField` and `CompanyFilter` on `Combobox`; check whether `modelValue` is a plain value or an option object in 1.2.0
+- [x] `Input` to `TextInput`; `Link` to `LinkField`; Dropdown `side`/`align`; `Spinner`
+- [x] radius codemod on a copy, review the diff, apply; remove the z rules in `index.css`
+- [x] update `design-philosophy.md` and the CLAUDE.md summary; grep both for `z-50`, `z > 50`, `Autocomplete`, `<Input`, `rounded-lg` and fix each stale line
 - [ ] `bench build --app cashew_integration`; run the manual checks above

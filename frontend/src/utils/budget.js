@@ -50,3 +50,15 @@ export function reoccurrenceLabel(budget) {
   if (!noun) return unit === 'custom' ? 'one-off' : unit;
   return every === 1 ? `per ${noun}` : `every ${every} ${noun}s`;
 }
+
+/**
+ * The short axis label of a cycle: `Mar 2026` for a whole month, else the first
+ * day (`30 Jun`). The full range goes in the tooltip (`cycleLabel`): a range on
+ * the axis was cut to "Jun 30 …6, 2026".
+ */
+export function cycleAxisLabel(cycle) {
+  const full = cycleLabel(cycle);
+  if (!full.includes('–')) return full;
+  const start = new Date(`${cycle.start}T00:00:00`);
+  return start.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}

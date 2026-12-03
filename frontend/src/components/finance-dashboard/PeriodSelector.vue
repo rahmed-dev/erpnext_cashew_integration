@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Dropdown, Button, Dialog, Input } from 'frappe-ui';
+import { Dropdown, Button, Dialog, DatePicker } from 'frappe-ui';
 import { ChevronDown, Calendar } from 'lucide-vue-next';
 import {
   resolvePeriodRange, formatRange, hasFiscalYear, PERIOD_PRESET_LABELS,
@@ -76,19 +76,13 @@ function applyCustom() {
       </template>
     </Dropdown>
 
-    <Dialog :modelValue="customOpen" @update:modelValue="(v) => customOpen = v">
-      <template #body>
+    <Dialog :modelValue="customOpen" @update:modelValue="(v) => customOpen = v" bare>
+      <template #default>
         <div class="p-5 space-y-4">
           <h2 class="text-base font-semibold">Custom date range</h2>
           <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="text-xs text-gray-600 block mb-1">Start</label>
-              <Input type="date" :modelValue="customDraft.start" @update:modelValue="(v) => customDraft.start = v" />
-            </div>
-            <div>
-              <label class="text-xs text-gray-600 block mb-1">End</label>
-              <Input type="date" :modelValue="customDraft.end" @update:modelValue="(v) => customDraft.end = v" />
-            </div>
+            <DatePicker label="Start" :modelValue="customDraft.start" @update:modelValue="(v) => customDraft.start = v" />
+            <DatePicker label="End" :modelValue="customDraft.end" @update:modelValue="(v) => customDraft.end = v" />
           </div>
           <div class="flex justify-end gap-2">
             <Button variant="ghost" @click="customOpen = false">Cancel</Button>

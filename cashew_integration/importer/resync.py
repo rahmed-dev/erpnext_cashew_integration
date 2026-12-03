@@ -180,6 +180,19 @@ def screen_resyncs(rows: list[dict], run) -> None:
             row.pop("_resync_of", None)
             continue
 
+        refs = _settled_references(doctype, docname)
+        if refs:
+            # f008: the prior JE pays open documents (an allocation, or an advance
+            # reconciled later in Payment Reconciliation). The replacement posts
+            # before the prior is cancelled, so it would pay the same documents a
+            # second time; ERPNext refuses that for invoices and not for loans.
+            _refuse_pair(
+                rows, row, "RESYNC_ALLOCATED",
+                f"{doctype} {docname} pays {', '.join(refs)}. Revert run "
+                f"{prior.get('import_run')} first, then import again.",
+            )
+            continue
+
         closed = _period_closed(posting_date, run.company)
         if closed:
             _refuse_pair(
@@ -188,6 +201,17 @@ def screen_resyncs(rows: list[dict], run) -> None:
                 f"in a closed period ({closed}). The ledger still holds the pre-edit "
                 "figure. Reopen the period or post a manual adjustment.",
             )
+
+
+def _settled_references(doctype: str, docname: str) -> list[str]:
+    """Documents that a posted Journal Entry pays through its reference lines."""
+    if doctype != "Journal Entry":
+        return []
+    return sorted(set(frappe.get_all(
+        "Journal Entry Account",
+        filters={"parent": docname, "parenttype": "Journal Entry", "reference_name": ["is", "set"]},
+        pluck="reference_name",
+    )))
 
 
 def _refuse_pair(rows: list[dict], row: dict, code: str, message: str) -> None:

@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Button, toast, frappeRequest } from 'frappe-ui';
-import { ChevronLeft, ExternalLink, Radio, Loader2 } from 'lucide-vue-next';
+import { Button, LoadingIndicator, toast, frappeRequest } from 'frappe-ui';
 
 import StatusPill from '@/components/shared/StatusPill.vue';
+import PageHeader from '@/components/shared/PageHeader.vue';
+import RealtimeStatusIndicator from '@/components/Shell/RealtimeStatusIndicator.vue';
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue';
 import { useRealtimeStatus } from '@/state/useRealtimeStatus';
 import { formatRange } from '@/utils/period';
@@ -90,6 +91,7 @@ async function runAction(action) {
     if (!ok) return;
   }
   busy.value = action.id;
+  let toastId = null;
   try {
     // Discard deletes the run outright, then leaves the workspace.
     if (action.deletes) {
@@ -102,17 +104,61 @@ async function runAction(action) {
       router.push('/runs');
       return;
     }
-    await frappeRequest({
+    // f017 (Riz, manual test): a click on Validate showed only a spinner in
+    // the button, so it was not clear that anything happened. A toast says
+    // that the work started, and the same toast then says the result.
+    toastId = toast.loading(PROGRESS_TEXT[action.method] || `${action.label}…`);
+    const result = await frappeRequest({
       url: `cashew_integration.api.${action.method}`,
       method: 'POST',
       params: { run_name: props.runName },
     });
     emit('reload');
-    toast.success(`${action.label} done`);
+    showResult(action, result, toastId);
   } catch (_e) {
-    /* interceptor toasted */
+    /* interceptor toasted the error; remove the progress toast */
+    if (toastId !== null) toast.dismiss(toastId);
   } finally {
     busy.value = null;
+  }
+}
+
+const PROGRESS_TEXT = {
+  parse_and_preview: 'Reading the CSV file…',
+  validate_import: 'Checking every row…',
+  arm_import: 'Getting the run ready to import…',
+  queue_run: 'Putting the run in the queue…',
+  cancel_run: 'Cancelling the run…',
+  revert_run: 'Starting the revert…',
+};
+
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** Replaces the progress toast with what the action did. */
+function showResult(action, result, id) {
+  if (action.method !== 'validate_import') {
+    toast.success(`${action.label} done`, { id });
+    return;
+  }
+  const valid = Number(result?.rows_valid || 0);
+  const failed = Number(result?.rows_failed || 0);
+  const configErrors = result?.run_config_errors?.length || 0;
+  if (configErrors) {
+    toast.error('Check finished. The run settings have errors.', {
+      id,
+      duration: 8000,
+      description: `${plural(configErrors, 'setting')} must be fixed before the rows can import.`,
+    });
+  } else if (failed) {
+    toast.warning(`Check finished. ${plural(failed, 'row')} ${failed === 1 ? 'needs' : 'need'} a fix.`, {
+      id,
+      duration: 8000,
+      description: `${plural(valid, 'row')} ${valid === 1 ? 'is' : 'are'} valid. Fix the rows in error, then validate again.`,
+    });
+  } else {
+    toast.success(`Check finished. ${valid === 1 ? 'The 1 row is' : `All ${valid} rows are`} valid.`, { id });
   }
 }
 
@@ -127,7 +173,6 @@ function resolveConfirm(answer) {
   s?.resolve(answer);
 }
 
-function goBack() { router.push('/runs'); }
 function openInDesk() {
   if (!props.runName) return;
   window.open(`/app/cashew-import-run/${props.runName}`, '_blank');
@@ -135,48 +180,28 @@ function openInDesk() {
 </script>
 
 <template>
-  <header class="border-b border-gray-200 bg-white sticky top-0 z-20">
-    <div class="px-4 py-2 flex items-center gap-3">
-      <button
-        type="button"
-        class="h-8 w-8 rounded-md hover:bg-gray-100 flex items-center justify-center text-gray-600"
-        aria-label="Back to imports"
-        @click="goBack"
-      >
-        <ChevronLeft :size="18" />
-      </button>
-      <span class="font-mono text-sm text-gray-800 truncate min-w-0">
-        {{ runName || '(new import)' }}
-      </span>
+  <PageHeader :title="runName || 'New import'" back-route="/runs">
+    <template #meta>
       <StatusPill v-if="status" kind="run-status" :value="status" />
       <StatusPill v-if="doc?.source_type" kind="source-type" :value="doc.source_type" size="sm" />
       <span
         v-if="inFlight"
-        class="inline-flex items-center gap-1 text-[11px] text-gray-600"
+        class="inline-flex items-center gap-1 text-xs text-ink-gray-6"
         :title="status === 'Reverting' ? 'Reverting…' : 'Import in progress'"
       >
-        <Loader2 :size="12" class="animate-spin" />
+        <LoadingIndicator class="size-3" />
         <span>{{ status === 'Reverting' ? 'Reverting…' : 'Working…' }}</span>
       </span>
-      <span
-        v-if="realtimeStatus === 'connected'"
-        class="inline-flex items-center gap-1 text-[11px] text-green-700"
-        title="Live updates connected"
-      >
-        <Radio :size="11" class="animate-pulse" /> Live
-      </span>
-      <span class="flex-1" />
-      <button
-        v-if="runName"
-        type="button"
-        class="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-800"
-        @click="openInDesk"
-      >
-        Open in Desk <ExternalLink :size="12" />
-      </button>
-    </div>
+      <!-- f017: no green dot when all is well (Riz); only a lost connection shows. -->
+      <RealtimeStatusIndicator v-if="['reconnecting', 'disconnected'].includes(realtimeStatus)" />
+    </template>
+    <template v-if="runName" #actions>
+      <Button variant="ghost" icon-right="lucide-external-link" label="Open in Desk" @click="openInDesk" />
+    </template>
+  </PageHeader>
 
-    <div class="px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-gray-100">
+  <div class="sticky top-0 z-20 border-b bg-surface-base">
+    <div class="px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
       <div class="text-xs text-gray-600 truncate min-w-0 flex-1">
         <template v-if="doc">
           <span v-if="doc.company">{{ doc.company }}</span>
@@ -217,5 +242,5 @@ function openInDesk() {
       @confirm="resolveConfirm(true)"
       @cancel="resolveConfirm(false)"
     />
-  </header>
+  </div>
 </template>

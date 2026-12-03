@@ -7,36 +7,53 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
-  "company",
+  "tab_details",
   "section_break_1",
+  "company",
   "source_type",
   "source_file",
+  "column_break_source",
+  "status",
   "import_from_date",
   "import_to_date",
-  "section_break_3",
-  "status",
-  "default_customer",
-  "default_supplier",
-  "balance_adjustment_account",
-  "je_rounding_tolerance",
   "section_break_9",
   "rows_total",
   "rows_valid",
   "rows_posted",
+  "column_break_results_1",
   "rows_failed",
   "rows_skipped",
   "rows_resynced",
+  "column_break_results_2",
   "period_start",
   "period_end",
-  "column_break_17",
+  "section_break_3",
+  "default_customer",
+  "default_supplier",
+  "balance_adjustment_account",
+  "column_break_posting",
+  "je_rounding_tolerance",
+  "section_job",
   "queued_job_id",
   "started_on",
+  "column_break_17",
   "finished_on",
   "diagnostics_file",
   "notes_section",
-  "notes"
+  "notes",
+  "tab_connections"
  ],
  "fields": [
+  {
+   "fieldname": "tab_details",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break",
+   "label": "Source"
+  },
   {
    "fieldname": "company",
    "fieldtype": "Link",
@@ -44,10 +61,6 @@
    "label": "Company",
    "options": "Company",
    "reqd": 1
-  },
-  {
-   "fieldname": "section_break_1",
-   "fieldtype": "Section Break"
   },
   {
    "default": "CSV",
@@ -66,22 +79,8 @@
    "reqd": 1
   },
   {
-   "depends_on": "eval:doc.source_type=='SQLite'",
-   "description": "SQLite only. Inclusive lower bound (site-local date). Blank = no lower bound.",
-   "fieldname": "import_from_date",
-   "fieldtype": "Date",
-   "label": "Import From Date"
-  },
-  {
-   "depends_on": "eval:doc.source_type=='SQLite'",
-   "description": "SQLite only. Inclusive upper bound (site-local date). Blank = no upper bound.",
-   "fieldname": "import_to_date",
-   "fieldtype": "Date",
-   "label": "Import To Date"
-  },
-  {
-   "fieldname": "section_break_3",
-   "fieldtype": "Section Break"
+   "fieldname": "column_break_source",
+   "fieldtype": "Column Break"
   },
   {
    "default": "Draft",
@@ -94,30 +93,18 @@
    "no_copy": 1
   },
   {
-   "fieldname": "default_customer",
-   "fieldtype": "Link",
-   "hidden": 1,
-   "label": "Default Customer",
-   "options": "Customer"
+   "depends_on": "eval:doc.source_type=='SQLite'",
+   "description": "SQLite only. Inclusive, site-local date. Blank = no lower bound.",
+   "fieldname": "import_from_date",
+   "fieldtype": "Date",
+   "label": "Import From Date"
   },
   {
-   "fieldname": "default_supplier",
-   "fieldtype": "Link",
-   "hidden": 1,
-   "label": "Default Supplier",
-   "options": "Supplier"
-  },
-  {
-   "fieldname": "balance_adjustment_account",
-   "fieldtype": "Link",
-   "label": "Balance Adjustment Account",
-   "options": "Account"
-  },
-  {
-   "default": "0.01",
-   "fieldname": "je_rounding_tolerance",
-   "fieldtype": "Currency",
-   "label": "JV Rounding Tolerance"
+   "depends_on": "eval:doc.source_type=='SQLite'",
+   "description": "SQLite only. Inclusive, site-local date. Blank = no upper bound.",
+   "fieldname": "import_to_date",
+   "fieldtype": "Date",
+   "label": "Import To Date"
   },
   {
    "fieldname": "section_break_9",
@@ -146,6 +133,10 @@
    "no_copy": 1
   },
   {
+   "fieldname": "column_break_results_1",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "rows_failed",
    "fieldtype": "Int",
    "label": "Failed Rows",
@@ -168,6 +159,10 @@
    "no_copy": 1
   },
   {
+   "fieldname": "column_break_results_2",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "period_start",
    "fieldtype": "Date",
    "label": "Period Start",
@@ -182,8 +177,45 @@
    "no_copy": 1
   },
   {
-   "fieldname": "column_break_17",
+   "fieldname": "section_break_3",
+   "fieldtype": "Section Break",
+   "label": "Posting"
+  },
+  {
+   "fieldname": "default_customer",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Default Customer",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "default_supplier",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Default Supplier",
+   "options": "Supplier"
+  },
+  {
+   "fieldname": "balance_adjustment_account",
+   "fieldtype": "Link",
+   "label": "Balance Adjustment Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "column_break_posting",
    "fieldtype": "Column Break"
+  },
+  {
+   "default": "0.01",
+   "fieldname": "je_rounding_tolerance",
+   "fieldtype": "Currency",
+   "label": "JV Rounding Tolerance"
+  },
+  {
+   "fieldname": "section_job",
+   "fieldtype": "Section Break",
+   "label": "Job",
+   "collapsible": 1
   },
   {
    "fieldname": "queued_job_id",
@@ -198,6 +230,10 @@
    "label": "Started On",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_17",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "finished_on",
@@ -225,10 +261,16 @@
    "fieldname": "notes",
    "fieldtype": "Long Text",
    "label": "Notes"
+  },
+  {
+   "fieldname": "tab_connections",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
   }
  ],
  "links": [],
- "modified": "2026-12-03 18:30:00.000000",
+ "modified": "2026-12-03 18:45:00.000000",
  "modified_by": "Administrator",
  "module": "Cashew Integration",
  "name": "Cashew Import Run",

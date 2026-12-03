@@ -24,7 +24,7 @@ function isForeign(it) {
 </script>
 
 <template>
-  <div class="rounded-lg border border-gray-200 bg-white p-4">
+  <div class="rounded-6 border border-gray-200 bg-white p-4">
     <header class="mb-3">
       <h3 class="text-sm font-semibold text-gray-900">Top assets</h3>
       <p class="text-xs text-gray-500">From Chart of Accounts · closing balance · up to 10 · sorted by base-currency value</p>
@@ -53,7 +53,7 @@ function isForeign(it) {
             </div>
           </span>
         </div>
-        <div class="h-1.5 rounded bg-gray-100 overflow-hidden">
+        <div class="h-1.5 rounded-4 bg-gray-100 overflow-hidden">
           <div
             class="h-full"
             :style="`width: ${barPct(it)}%; background: var(--cs-accent);`"

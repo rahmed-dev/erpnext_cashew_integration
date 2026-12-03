@@ -26,8 +26,8 @@ function confirm() { emit('confirm'); }
 </script>
 
 <template>
-  <Dialog :modelValue="open" @update:modelValue="(v) => emit('update:open', v)">
-    <template #body>
+  <Dialog :modelValue="open" @update:modelValue="(v) => emit('update:open', v)" bare>
+    <template #default>
       <div class="p-5">
         <div class="flex items-start gap-3">
           <span :class="['h-10 w-10 rounded-full flex items-center justify-center shrink-0', meta().accent]">

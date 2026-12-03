@@ -5,9 +5,9 @@ defineProps({ compact: Boolean });
 const status = useRealtimeStatus();
 
 const palette = {
-  connected:    { dot: 'bg-green-500',               label: 'Live' },
-  reconnecting: { dot: 'bg-amber-500 animate-pulse', label: 'Reconnecting…' },
-  disconnected: { dot: 'bg-red-500',                 label: 'Polling (30s)' },
+  connected:    { dot: 'bg-green-500',               label: 'Live updates on' },
+  reconnecting: { dot: 'bg-amber-500 animate-pulse', label: 'Live updates lost, reconnecting' },
+  disconnected: { dot: 'bg-red-500',                 label: 'Live updates off, checking every 30 s' },
   unknown:      { dot: 'bg-gray-300',                label: '—' },
 };
 </script>

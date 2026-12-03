@@ -17,7 +17,12 @@ Always check `.fb/` before making architectural assumptions.
 
 ## Live-site REST access (for debugging / verifying imports)
 
-The production site is **`https://erp.nstack.xyz`**. API credentials for user
+**The live site of this app is `rahmed.dev` on the person-bench** (Riz, 2026-12-03).
+`erp.nstack.xyz` is no longer this app's site. The notes below were written for
+`erp.nstack.xyz`; the credentials file may still point there. Confirm the URL and the
+credentials with Riz before any live-site call.
+
+The former production site was **`https://erp.nstack.xyz`**. API credentials for user
 `ai@nstackhq.com` live at **`.secrets/erp-api.env`** (mode 600), gitignored via the
 `.secrets/` rule in `.gitignore`. A mirror copy is at `~/.config/nstack/erp-api.env`.
 Format: `ERP_URL`, `ERP_API_KEY`, `ERP_API_SECRET`.
@@ -70,14 +75,15 @@ re-implementation. This is binding. Deviate only with an Architect decision reco
    risks drift.
 
 2. **Link selectors → the shared `<LinkField>` wrapper**
-   (`src/components/shared/LinkField.vue`). frappe-ui `<Autocomplete>` does NOT
-   self-fetch — it only client-filters the `:options` array you hand it; a
-   `reference_doctype` prop on it is a silent no-op (proven: `<Autocomplete>` shows an
-   empty list). `LinkField` is the real implementation of this rule: it debounces the
+   (`src/components/shared/LinkField.vue`). It wraps frappe-ui `<Combobox>`
+   (`:filterable="false"`), which does NOT self-fetch — it only shows the `:options`
+   array you hand it. (Revision f017, 2026-12-03: frappe-ui 1.x removed
+   `<Autocomplete>`, which the old text named.) `LinkField` is the real implementation
+   of this rule: it debounces the
    typed query and calls `frappe.desk.search.search_link`, which honors any `get_query`
    registered for that doctype (via `hooks.py standard_queries`, controller `set_query`,
    etc.) — the same code path the Desk Link field uses. Use `<LinkField :doctype="...">`
-   for every link picker; never pass `reference_doctype` to a bare `<Autocomplete>`.
+   for every link picker; never hand a bare `<Combobox>` a doctype and expect a search.
 
 3. **Writes / multi-step actions → reuse `cashew_integration/api.py` whitelisted
    methods.** Every such method MUST call `frappe.has_permission(doctype, ptype,
@@ -102,27 +108,31 @@ run of UI bugs that all traced to the same few causes. Pointed summary:
    The preset is wired and emits the `:root` vars. A "see-through" menu/modal is
    **almost never** a missing background — **never** add `background:#fff`
    overrides to frappe-ui components. The cause is nearly always stacking (#2).
-2. **Z-layer scale (the #1 recurring bug).** frappe-ui Dialog renders inline and
-   Dropdown teleports to `body`, both with **no z-index** — app chrome paints over
-   them and the page "bleeds through". Fixed scale, do not exceed:
-   sticky table header `z-10` · in-page chrome `z-20`–`z-30` · app nav `z-40` ·
-   **overlays (menus, dialogs, drawers, toasts) `z-50`**. Enforced globally in
-   `src/index.css` (`.dropdown-content` / `.dialog-overlay { z-index: 50 }`).
-   Never give in-page chrome `z ≥ 50`; never raise an overlay above 50.
-3. **Rounding:** cards/tables/modals/popovers `rounded-lg`; inputs/selects/buttons/
-   checkboxes `rounded`; pills/tags/chips/badges `rounded-full`. Square checkboxes
-   are a bug — add `rounded border-gray-300 text-[var(--cs-accent)]`.
+2. **Z-layer scale (the #1 recurring bug).** frappe-ui 1.x sets its own layers:
+   Dialog `z-50`; Menu/Dropdown/Popover/Combobox content `z-[100]`, so a picker in a
+   dialog shows above it. App scale: sticky table header `z-10` · in-page chrome
+   `z-20`–`z-30` · app nav `z-40`. Never give in-page chrome `z ≥ 50`; add no z rule
+   for a frappe-ui overlay. (Revision f017, 2026-12-03: the old rule pinned
+   `.dropdown-content` / `.dialog-overlay` to `z-50` in `src/index.css`, for
+   frappe-ui 0.1.x, whose overlays had no z-index.)
+3. **Rounding:** cards/tables/modals/popovers `rounded-6`; inputs/selects/buttons/
+   checkboxes `rounded-4`; pills/tags/chips/badges `rounded-full`. Square checkboxes
+   are a bug — add `rounded-4 border-gray-300 text-[var(--cs-accent)]`.
+   (Revision f017, 2026-12-03: frappe-ui 1.x removed `rounded-lg` and `rounded`.)
 4. **Icons:** use Button `:icon-left` / `:icon-right` props (auto-aligned), never a
    hand-placed `<Icon class="mr-1">` in the default slot.
-5. **Controls:** prefer frappe-ui (`<Button>`, `<Input>`, `<Autocomplete>`/`<Link>`)
-   over native `<select>`/`<input>`; if native is unavoidable, match #3.
+5. **Controls:** prefer frappe-ui (`<Button>`, `<TextInput>`, `<Combobox>`, and the
+   app's `<LinkField>`) over native `<select>`/`<input>`; if native is unavoidable,
+   match #3. (Revision f017, 2026-12-03: the old text named `<Input>`,
+   `<Autocomplete>`/`<Link>`, removed in 1.x.)
 6. **Accent:** only `var(--cs-accent*)` / the `cs.accent` Tailwind color — never a
    hardcoded hex.
 7. **Affordances:** primary row actions are visible at the row; the kebab holds
    only secondary/rare actions.
 
-> If a fix seems to need `!important`, a forced background, or `z > 50` — stop and
-> re-diagnose against the doc; it's almost certainly #2 (stacking) or #1.
+> If a fix seems to need `!important`, a forced background, or a z rule for a
+> frappe-ui overlay — stop and re-diagnose against the doc; it's almost certainly #2
+> (app chrome at `z ≥ 50`) or #1. (Revision f017, 2026-12-03: the old line said `z > 50`.)
 
 ## SPA hosting (introduced for f010)
 

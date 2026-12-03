@@ -1,7 +1,17 @@
 <script setup>
-import RunRow from './RunRow.vue';
+/*
+ * RunsTable — f017 c006: the Imports list on the frappe-ui list
+ * (frappe-ui/list). A row opens its run and also holds the kebab, so each row
+ * is static with a stretched transparent button; the kebab gets `relative` to
+ * sit above it (frappe-ui list docs, "Clickable rows with buttons").
+ */
+import { useRouter } from 'vue-router';
+import { Button } from 'frappe-ui';
+import { List, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRows, ListRow, ListCell } from 'frappe-ui/list';
 import SkeletonBlock from '@/components/shared/SkeletonBlock.vue';
-import { ChevronUp, ChevronDown } from 'lucide-vue-next';
+import StatusPill from '@/components/shared/StatusPill.vue';
+import DateRange from '@/components/shared/DateRange.vue';
+import RowKebabMenu from './RowKebabMenu.vue';
 
 const props = defineProps({
   rows: { type: Array, required: true },
@@ -11,68 +21,84 @@ const props = defineProps({
 });
 const emit = defineEmits(['sort', 'action']);
 
+const router = useRouter();
+
 const COLUMNS = [
-  { key: 'name',         label: 'Run',         sortable: false, cls: '' },
-  { key: 'status',       label: 'Status',      sortable: true, cls: '' },
-  { key: 'company',      label: 'Company',     sortable: false, cls: 'hidden lg:table-cell' },
-  { key: 'period_start', label: 'Period',      sortable: true, cls: '' },
-  { key: 'rows_total',   label: 'Total',       sortable: false, cls: 'text-right hidden sm:table-cell' },
-  { key: 'rows_valid',   label: 'Valid',       sortable: false, cls: 'text-right hidden md:table-cell' },
-  { key: 'rows_failed',  label: 'Failed',      sortable: false, cls: 'text-right hidden md:table-cell' },
-  { key: 'rows_posted',  label: 'Posted',      sortable: false, cls: 'text-right hidden lg:table-cell' },
-  { key: 'rows_skipped', label: 'Skipped',     sortable: false, cls: 'text-right hidden lg:table-cell' },
-  { key: 'modified',     label: 'Updated',     sortable: true, cls: '' },
+  { key: 'name',         label: 'Run',     sortable: false, track: '12.5rem' },
+  { key: 'status',       label: 'Status',  sortable: true,  track: '9rem' },
+  { key: 'company',      label: 'Company', sortable: false, track: 'minmax(6rem,1fr)' },
+  { key: 'period_start', label: 'Period',  sortable: true,  track: '9.5rem' },
+  { key: 'rows_total',   label: 'Total',   sortable: false, track: '3.5rem', right: true },
+  { key: 'rows_valid',   label: 'Valid',   sortable: false, track: '3.5rem', right: true },
+  { key: 'rows_failed',  label: 'Failed',  sortable: false, track: '3.5rem', right: true },
+  { key: 'rows_posted',  label: 'Posted',  sortable: false, track: '3.5rem', right: true },
+  { key: 'rows_skipped', label: 'Skipped', sortable: false, track: '3.75rem', right: true },
+  { key: 'modified',     label: 'Updated', sortable: true,  track: '7.75rem' },
 ];
+const TRACKS = [...COLUMNS.map((c) => c.track), '2.5rem'];
 
 function toggleSort(col) {
-  if (!col.sortable) return;
   if (props.sort.column === col.key) {
     emit('sort', { column: col.key, dir: props.sort.dir === 'asc' ? 'desc' : 'asc' });
   } else {
     emit('sort', { column: col.key, dir: 'desc' });
   }
 }
+
+function open(row) { router.push(`/runs/${row.name}`); }
+
+function formatModified(s) {
+  if (!s) return '—';
+  const d = new Date(s.replace(' ', 'T'));
+  if (Number.isNaN(+d)) return s;
+  return d.toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
 </script>
 
 <template>
-  <div class="border border-gray-200 rounded-lg overflow-hidden bg-white">
-    <table class="w-full text-sm border-collapse">
-      <thead class="bg-gray-50 sticky top-0">
-        <tr>
-          <th
-            v-for="c in COLUMNS"
-            :key="c.key"
-            scope="col"
-            :class="['text-[11px] uppercase tracking-wider font-semibold text-gray-600 px-3 py-2 text-left', c.cls, c.sortable ? 'cursor-pointer select-none' : '']"
+  <div class="overflow-x-auto rounded-6 border border-outline-gray-2 bg-surface-base">
+    <List :columns="TRACKS" class="min-w-max list-row-px-3" divider="full">
+      <ListHeader class="bg-surface-gray-1">
+        <template v-for="c in COLUMNS" :key="c.key">
+          <ListHeaderCellSort
+            v-if="c.sortable"
+            :direction="sort.column === c.key ? sort.dir : null"
             @click="toggleSort(c)"
-          >
-            <span class="inline-flex items-center gap-1">
-              {{ c.label }}
-              <ChevronUp v-if="c.sortable && sort.column === c.key && sort.dir === 'asc'" :size="12" />
-              <ChevronDown v-else-if="c.sortable && sort.column === c.key && sort.dir === 'desc'" :size="12" />
-            </span>
-          </th>
-          <th aria-label="Actions" class="w-8"></th>
-        </tr>
-      </thead>
-      <tbody>
-        <template v-if="loading && !rows.length">
-          <tr v-for="i in 5" :key="`sk-${i}`" class="border-b border-gray-100">
-            <td colspan="11" class="px-3 py-3">
-              <SkeletonBlock shape="line" height="14px" />
-            </td>
-          </tr>
+          >{{ c.label }}</ListHeaderCellSort>
+          <ListHeaderCell v-else :class="c.right ? 'justify-end' : ''">{{ c.label }}</ListHeaderCell>
         </template>
-        <template v-else>
-          <RunRow
-            v-for="row in rows"
-            :key="row.name"
-            :row="row"
-            :pulse="!!pulseMap[row.name]"
-            @action="(e) => emit('action', e)"
+        <ListHeaderCell aria-label="Actions" />
+      </ListHeader>
+
+      <div v-if="loading && !rows.length" class="space-y-3 p-3">
+        <SkeletonBlock v-for="i in 5" :key="`sk-${i}`" class="h-4" />
+      </div>
+      <ListRows v-else :items="rows" row-key="name" v-slot="{ item: row, value }">
+        <ListRow :value="value" class="hover:bg-surface-gray-1" :class="pulseMap[row.name] ? 'animate-pulse-once' : ''">
+          <Button
+            variant="ghost"
+            class="!absolute inset-0 !h-full !w-full !bg-transparent rounded-none"
+            :aria-label="`Open ${row.name}`"
+            @click="open(row)"
           />
-        </template>
-      </tbody>
-    </table>
+          <ListCell class="whitespace-nowrap text-sm font-medium tabular-nums text-ink-gray-9" :title="row.name">{{ row.name }}</ListCell>
+          <ListCell class="gap-1.5">
+            <StatusPill kind="run-status" :value="row.status" size="sm" />
+            <StatusPill v-if="row.source_type" kind="source-type" :value="row.source_type" size="sm" />
+          </ListCell>
+          <ListCell class="text-sm text-ink-gray-7"><span class="truncate">{{ row.company || '—' }}</span></ListCell>
+          <ListCell class="text-sm"><DateRange :start="row.period_start" :end="row.period_end" /></ListCell>
+          <ListCell class="justify-end text-sm tabular-nums">{{ row.rows_total ?? '—' }}</ListCell>
+          <ListCell class="justify-end text-sm tabular-nums">{{ row.rows_valid ?? '—' }}</ListCell>
+          <ListCell class="justify-end text-sm tabular-nums text-ink-red-4">{{ row.rows_failed ?? '—' }}</ListCell>
+          <ListCell class="justify-end text-sm tabular-nums">{{ row.rows_posted ?? '—' }}</ListCell>
+          <ListCell class="justify-end text-sm tabular-nums text-ink-gray-5">{{ row.rows_skipped ?? '—' }}</ListCell>
+          <ListCell class="whitespace-nowrap text-xs text-ink-gray-5">{{ formatModified(row.modified) }}</ListCell>
+          <ListCell class="justify-end">
+            <RowKebabMenu class="relative" :row="row" @action="(e) => emit('action', e)" />
+          </ListCell>
+        </ListRow>
+      </ListRows>
+    </List>
   </div>
 </template>

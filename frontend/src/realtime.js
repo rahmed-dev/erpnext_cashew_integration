@@ -25,11 +25,7 @@ function ensureSocket() {
   if (typeof window !== 'undefined' && window.frappe?.realtime?.socket) {
     socket = window.frappe.realtime.socket;
   } else if (typeof window !== 'undefined') {
-    const port = window.boot?.socketio_port || 9000;
-    const url = `${window.location.protocol}//${window.location.hostname}:${port}`;
-    const auth = { token: window.boot?.realtime_token };
-    socket = io(url, {
-      auth,
+    socket = io(socketUrl(), {
       withCredentials: true,
       transports: ['websocket', 'polling'],
       reconnection: true,
@@ -50,12 +46,42 @@ function ensureSocket() {
   return socket;
 }
 
+/**
+ * f017: the Socket.IO URL, built as Frappe Desk builds it (socketio_client.js
+ * get_host). Frappe serves each site on the namespace `/{site}` and attaches its
+ * handlers only there. The root namespace accepts the connection but never gets
+ * an event, so the status showed "connected" while no run update arrived.
+ * Under `bench start` the socket server has its own port; behind nginx it shares
+ * the page origin.
+ */
+function socketUrl() {
+  const { protocol, hostname, origin } = window.location;
+  const site = window.boot?.site_name || hostname;
+  const host = window.boot?.dev_server
+    ? `${protocol}//${hostname}:${window.boot?.socketio_port || 9000}`
+    : origin;
+  return `${host}/${site}`;
+}
+
+/** Frappe's handlers take positional arguments: (doctype) or (doctype, name). */
+function emitSubscription(key, verb) {
+  const [kind, doctype, name] = key.split('::');
+  if (kind === 'list') socket?.emit?.(`doctype_${verb}`, doctype);
+  else socket?.emit?.(`doc_${verb}`, doctype, name);
+}
+
+/** A reconnect starts a new server socket with no rooms: join each one again. */
+function resubscribeAll() {
+  for (const key of activeSubs.keys()) emitSubscription(key, 'subscribe');
+}
+
 function onConnect() {
   if (permanentLossTimer) {
     clearTimeout(permanentLossTimer);
     permanentLossTimer = null;
   }
   stopAllRunPolls();
+  resubscribeAll();
   setRealtimeStatus('connected');
 }
 
@@ -102,11 +128,11 @@ export function subscribeList(doctype, cb) {
   const key = listKeyFor(doctype);
   if (!activeSubs.has(key)) activeSubs.set(key, new Set());
   activeSubs.get(key).add(cb);
-  socket?.emit?.('doctype_subscribe', { doctype });
+  emitSubscription(key, 'subscribe');
   return () => {
     activeSubs.get(key)?.delete(cb);
     if (activeSubs.get(key)?.size === 0) {
-      socket?.emit?.('doctype_unsubscribe', { doctype });
+      emitSubscription(key, 'unsubscribe');
       activeSubs.delete(key);
     }
   };
@@ -117,7 +143,7 @@ export function subscribeDoc(doctype, name, cb) {
   const key = docKeyFor(doctype, name);
   if (!activeSubs.has(key)) activeSubs.set(key, new Set());
   activeSubs.get(key).add(cb);
-  socket?.emit?.('doc_subscribe', { doctype, name });
+  emitSubscription(key, 'subscribe');
 
   if (doctype === 'Cashew Import Run' && !activeRunPolls.has(name)) {
     activeRunPolls.set(name, null);
@@ -126,7 +152,7 @@ export function subscribeDoc(doctype, name, cb) {
   return () => {
     activeSubs.get(key)?.delete(cb);
     if (activeSubs.get(key)?.size === 0) {
-      socket?.emit?.('doc_unsubscribe', { doctype, name });
+      emitSubscription(key, 'unsubscribe');
       activeSubs.delete(key);
       if (doctype === 'Cashew Import Run') {
         stopRunPoll(name);
@@ -141,7 +167,7 @@ export function subscribeSettings(cb) {
   const key = docKeyFor('Cashew Settings', 'Cashew Settings');
   if (!activeSubs.has(key)) activeSubs.set(key, new Set());
   if (typeof cb === 'function') activeSubs.get(key).add(cb);
-  socket?.emit?.('doc_subscribe', { doctype: 'Cashew Settings', name: 'Cashew Settings' });
+  emitSubscription(key, 'subscribe');
   return () => {
     if (typeof cb === 'function') activeSubs.get(key)?.delete(cb);
   };

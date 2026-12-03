@@ -25,11 +25,12 @@ mapping and takes the user to the Unmapped panel. The workbench table gets a Tit
   Boolean`. Emits: `update:open`, `saved` (as today),
   plus `go-unmapped`.
 - `guide` resource: `createResource({ url:
-  'cashew_integration.api.get_validation_error_guide', cache: 'cashew-error-guide', auto:
-  true })`. One call per page load; c001 owns the data.
+  'cashew_integration.api.get_validation_error_guide', method: 'GET', cache:
+  'cashew-error-guide', auto: true })`. One call per page load; c001 owns the data.
 - `entry` computed: `guide.data.codes[row.validation_error_code]` or `guide.data.fallback`.
   While the guide loads, the dialog shows the row facts and the raw
-  `validation_error_message`; if the guide call fails, it uses the fallback text.
+  `validation_error_message`. If the guide call fails, the dialog shows
+  `validation_error_message` only. The client keeps no copy of the fallback text (DS-2).
 - `control` computed: `entry.control`. Shows:
   - `account`: the GL Account `LinkField` (doctype Account, `filters: { is_group: 0 }`).
   - `external`: the External Account `LinkField`, same filter.
@@ -96,7 +97,7 @@ None.
     one line `date · category > sub · type · account · amount`.
   - "What is wrong": FrappeUI.Alert theme red, text `entry.what`.
   - "What to do": FrappeUI.Alert theme blue, text `entry.todo`, plus `waiting` for mapping.
-  - Control: FrappeUI.Autocomplete (the `LinkField`), FrappeUI.TabButtons for party type.
+  - Control: FrappeUI.Combobox (the `LinkField`), FrappeUI.TabButtons for party type.
   - Picker error line: FrappeUI.ListEmptyState (c003's state inside `LinkField`).
   - Code line: small grey text `Code: {validation_error_code}`.
   - Footer: Cancel (ghost), "Go to Unmapped panel" (outline, mapping only), "Save and
@@ -143,8 +144,8 @@ Manual on the dev site (`~/benches/v16`, site `rahmed.dev`), on a run with faile
 - The workbench table shows a Title column after Date (item 12).
 
 ## Tasks
-- [ ] `columns.js` Title column and presets
-- [ ] guide resource, `entry`, `control`, `waiting` in `ValidationFixModal`
-- [ ] the new template by the Screens list; party TabButtons
-- [ ] `RowsWorkbench` props and the `go-unmapped` scroll; panel ref
+- [x] `columns.js` Title column and presets
+- [x] guide resource, `entry`, `control`, `waiting` in `ValidationFixModal`
+- [x] the new template by the Screens list; party TabButtons
+- [x] `RowsWorkbench` props and the `go-unmapped` scroll; panel ref
 - [ ] `bench build --app cashew_integration`; run the manual checks

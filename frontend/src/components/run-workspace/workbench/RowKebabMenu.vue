@@ -1,7 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { Dropdown } from 'frappe-ui';
-import { MoreVertical } from 'lucide-vue-next';
+import { Button, Dropdown } from 'frappe-ui';
 
 const props = defineProps({
   row: { type: Object, required: true },
@@ -25,16 +24,7 @@ const options = computed(() => {
 </script>
 
 <template>
-  <Dropdown :options="options" placement="left">
-    <template #default>
-      <button
-        type="button"
-        class="h-7 w-7 rounded hover:bg-gray-100 inline-flex items-center justify-center text-gray-500"
-        aria-label="Row actions"
-        @click.stop
-      >
-        <MoreVertical :size="14" />
-      </button>
-    </template>
+  <Dropdown :options="options" side="bottom" align="start">
+    <Button variant="ghost" size="sm" icon="lucide-more-vertical" aria-label="Row actions" @click.stop />
   </Dropdown>
 </template>

@@ -17,7 +17,7 @@ const breakdown = computed(() => {
 </script>
 
 <template>
-  <div v-if="breakdown.length" class="rounded-lg border border-gray-200 bg-white p-4">
+  <div v-if="breakdown.length" class="rounded-6 border border-gray-200 bg-white p-4">
     <h3 class="text-sm font-semibold text-gray-900 mb-2">Posted documents</h3>
     <ul class="text-sm space-y-1">
       <li v-for="[doctype, count] in breakdown" :key="doctype" class="flex items-center justify-between">

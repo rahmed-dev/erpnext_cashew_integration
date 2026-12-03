@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { Button, frappeRequest, toast } from 'frappe-ui';
-import { ExternalLink } from 'lucide-vue-next';
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue';
 
 const props = defineProps({
@@ -52,7 +51,7 @@ function openInDesk() {
 </script>
 
 <template>
-  <div class="rounded-lg border border-red-200 bg-red-50/40 p-4">
+  <div class="rounded-6 border border-red-200 bg-red-50/40 p-4">
     <h3 class="text-sm font-semibold text-red-900 mb-2">More actions</h3>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -95,13 +94,7 @@ function openInDesk() {
         </Button>
       </template>
 
-      <button
-        type="button"
-        class="inline-flex items-center gap-1 text-xs text-gray-600 hover:text-gray-900 ml-auto"
-        @click="openInDesk"
-      >
-        Open in Desk <ExternalLink :size="12" />
-      </button>
+      <Button variant="ghost" class="ml-auto" icon-right="lucide-external-link" label="Open in Desk" @click="openInDesk" />
     </div>
 
     <ConfirmDialog

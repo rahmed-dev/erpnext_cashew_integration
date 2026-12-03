@@ -1,8 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Input } from 'frappe-ui';
-import { Link } from 'frappe-ui/frappe';
-import { ChevronDown, ChevronRight } from 'lucide-vue-next';
+import { Button, TextInput, FormLabel } from 'frappe-ui';
+import LinkField from '@/components/shared/LinkField.vue';
 
 const props = defineProps({
   balanceAdjustmentAccount: { type: [String, null], default: null },
@@ -24,19 +23,19 @@ function onTolerance(v) {
 </script>
 
 <template>
-  <div class="rounded-lg border border-gray-200 bg-white">
-    <button
-      type="button"
-      class="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+  <div class="rounded-6 border border-gray-200 bg-white">
+    <Button
+      variant="ghost"
+      class="w-full justify-start"
+      :icon-left="open ? 'lucide-chevron-down' : 'lucide-chevron-right'"
+      label="Advanced"
+      :aria-expanded="open"
       @click="open = !open"
-    >
-      <component :is="open ? ChevronDown : ChevronRight" :size="14" />
-      Advanced
-    </button>
+    />
     <div v-if="open" class="px-3 pb-3 space-y-3 border-t border-gray-100 pt-3">
       <div>
-        <label class="text-xs font-medium text-gray-700 block mb-1">Balance adjustment account</label>
-        <Link
+        <FormLabel label="Balance adjustment account" class="mb-1" />
+        <LinkField
           v-model="account"
           doctype="Account"
           :filters="{ is_group: 0 }"
@@ -45,8 +44,8 @@ function onTolerance(v) {
         />
       </div>
       <div>
-        <label class="text-xs font-medium text-gray-700 block mb-1">JE rounding tolerance</label>
-        <Input
+        <FormLabel label="JE rounding tolerance" class="mb-1" />
+        <TextInput
           type="number"
           step="0.01"
           :modelValue="jeRoundingTolerance"

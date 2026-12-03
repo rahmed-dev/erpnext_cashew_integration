@@ -14,27 +14,21 @@
 // negative in the window drops the whole chart to plain unstacked lines, with
 // the header saying which mode is in force and why. Silently keeping the stack
 // would be the failure that matters here — it looks correct and isn't.
+// f017 c007 — drawn by frappe-ui/charts: a stacked AreaChart, or a LineChart
+// when any account goes below zero. One column per account, keyed by index.
 import { computed } from 'vue';
-import CsChart from '@/components/shared/CsChart.vue';
+import { ChartCard, AreaChart, LineChart } from 'frappe-ui/charts';
 import AmountDisplay from '@/components/shared/AmountDisplay.vue';
-import {
-  RAMP, CHROME, alpha,
-  moneyAxis, categoryAxis, moneyFormatters, tooltipRow, tooltipTitle,
-} from '@/charts/theme';
-import {
-  granularityAdjective, bucketAxisLabel, bucketTooltipLabel,
-} from '@/utils/granularity';
+import { moneyFormat, compactFormat } from '@/charts/format';
+import { granularityAdjective, bucketAxisLabel, bucketTooltipLabel } from '@/utils/granularity';
 
 const props = defineProps({
-  // `dashboard_summary.series` — needs `buckets` and `balances`.
   series: { type: [Object, null], default: null },
   currency: { type: String, default: 'PKR' },
 });
 
 const buckets = computed(() => props.series?.buckets || []);
 const accounts = computed(() => props.series?.balances || []);
-// The bucket width is the dashboard's, set once by the granularity control and
-// resolved server-side — never re-derived here. See `@/utils/granularity`.
 const grain = computed(() => granularityAdjective(props.series));
 
 const hasData = computed(() =>
@@ -48,122 +42,58 @@ const hasNegative = computed(() =>
 );
 const stacked = computed(() => !hasNegative.value);
 
-// The accounts the server folded into the "(Other)" band. The tooltip is
-// per-bucket and the fold only carries closing balances, so they are named
-// underneath rather than nested in it — an unnamed band in a stack of ten is
-// the one the reader most wants identified.
 const folded = computed(
   () => accounts.value.find((a) => (a.members || []).length)?.members || [],
 );
 
-function axisLabel(bucket) {
-  return bucketAxisLabel(bucket, props.series);
-}
+const keys = computed(() => accounts.value.map((_a, i) => `a${i}`));
+const rows = computed(() => (hasData.value ? buckets.value.map((b, i) => {
+  const row = { key: b.key };
+  accounts.value.forEach((a, idx) => { row[`a${idx}`] = a.values?.[i] || 0; });
+  return row;
+}) : []));
+const byKey = computed(() => new Map(buckets.value.map((b) => [b.key, b])));
 
-const option = computed(() => {
-  const { money, compact } = moneyFormatters(props.currency);
-  const rows = buckets.value;
-  const list = accounts.value;
-  const isStacked = stacked.value;
-
-  return {
-    grid: { top: 16, right: 12, bottom: 28, left: 8, containLabel: true },
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'line', lineStyle: { color: CHROME.border } },
-      formatter: (params) => {
-        if (!params?.length) return '';
-        const i = params[0].dataIndex;
-        const b = rows[i] || {};
-        // Ordered by the value at this bucket, not by series order: on a chart
-        // with ten bands the reader is looking for who is largest HERE.
-        const lines = list
-          .map((a, idx) => ({ label: a.label, value: a.values?.[i] || 0, idx }))
-          .sort((x, y) => Math.abs(y.value) - Math.abs(x.value))
-          .map((x) => tooltipRow(dot(RAMP[x.idx % RAMP.length]), x.label, money(x.value)));
-        const total = list.reduce((sum, a) => sum + (a.values?.[i] || 0), 0);
-        return (
-          tooltipTitle(bucketTooltipLabel(b, props.series)) +
-          lines.join('') +
-          `<div style="height:1px;background:${CHROME.border};margin:6px 0"></div>` +
-          tooltipRow(dot(CHROME.textMuted), 'Total', money(total))
-        );
-      },
-    },
-    legend: {
-      show: true,
-      bottom: 0,
-      type: 'scroll',
-      itemWidth: 8,
-      itemHeight: 8,
-      icon: 'circle',
-      textStyle: { color: CHROME.textMuted, fontSize: 11 },
-      data: list.map((a) => a.label),
-    },
-    xAxis: categoryAxis(rows.map(axisLabel), {
-      boundaryGap: false,
-      axisLabel: { color: CHROME.axis, fontSize: 10, hideOverlap: true },
-    }),
-    // `scale: true` only in line mode: a stack read against a floating baseline
-    // would misstate every band's share, but a line chart of accounts that never
-    // approach zero needs the room.
-    yAxis: moneyAxis(props.currency, {
-      scale: !isStacked,
-      axisLabel: { color: CHROME.axis, fontSize: 10, formatter: (v) => compact(v) },
-    }),
-    series: list.map((a, idx) => {
-      const color = RAMP[idx % RAMP.length];
-      return {
-        name: a.label,
-        type: 'line',
-        smooth: false,
-        symbol: 'circle',
-        symbolSize: rows.length > 40 ? 0 : 4,
-        lineStyle: { width: isStacked ? 1 : 2, color },
-        itemStyle: { color },
-        // Translucency MUST go through alpha(); zrender cannot parse a CSS
-        // color-mix() and renders it black without warning.
-        ...(isStacked
-          ? { stack: 'balance', areaStyle: { color: alpha(color, 0.5) } }
-          : {}),
-        data: (a.values || []).map((v) => v || 0),
-      };
-    }),
-  };
-});
-
-function dot(color) {
-  return `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px"></span>`;
-}
+const money = computed(() => moneyFormat(props.currency));
+const seriesConfig = computed(() => Object.fromEntries(
+  accounts.value.map((a, idx) => [`a${idx}`, { label: a.label, format: money.value }]),
+));
+const xAxis = computed(() => ({
+  format: (key) => bucketTooltipLabel(byKey.value.get(key), props.series),
+  echartOptions: { axisLabel: { formatter: (key) => bucketAxisLabel(byKey.value.get(key), props.series), hideOverlap: true } },
+}));
+const yAxis = computed(() => ({
+  format: compactFormat(props.currency),
+  echartOptions: { scale: !stacked.value },
+}));
+const subtitle = computed(() => (stacked.value
+  ? `${grain.value} closing balance per account, stacked`
+  : `${grain.value} closing balance per account — shown as separate lines, because an account below zero makes a stack unreadable`));
 </script>
 
 <template>
-  <div class="rounded-lg border border-gray-200 bg-white p-4">
-    <header class="mb-3">
-      <h3 class="text-sm font-semibold text-gray-900">Account balances</h3>
-      <p class="text-xs text-gray-500">
-        <template v-if="stacked">
-          {{ grain }} closing balance per account, stacked
-        </template>
-        <template v-else>
-          {{ grain }} closing balance per account — shown as
-          separate lines, because an account below zero makes a stack unreadable
-        </template>
-      </p>
-    </header>
+  <div>
+    <ChartCard class="h-80">
+      <component
+        :is="stacked ? AreaChart : LineChart"
+        title="Account balances"
+        :subtitle="subtitle"
+        :data="rows"
+        x="key"
+        :y="keys"
+        :series-config="seriesConfig"
+        :x-axis="xAxis"
+        :y-axis="yAxis"
+        :stacked="stacked"
+      >
+        <template #empty>No account carried a balance in this period.</template>
+      </component>
+    </ChartCard>
 
-    <CsChart
-      :option="option"
-      :has-data="hasData"
-      :height="280"
-      aria-label="Closing balance per account over the period"
-      empty-text="No account carried a balance in this period."
-    />
-
-    <p v-if="folded.length" class="mt-2 text-[11px] leading-snug text-gray-500">
+    <p v-if="folded.length" class="mt-2 text-xs leading-snug text-ink-gray-5">
       (Other) is
       <span v-for="(m, i) in folded" :key="m.label">
-        <span class="text-gray-700">{{ m.label }}</span>
+        <span class="text-ink-gray-7">{{ m.label }}</span>
         (<AmountDisplay :amount="m.closing" :currency="currency" signed />){{ i < folded.length - 1 ? ', ' : '' }}
       </span>, closing.
     </p>

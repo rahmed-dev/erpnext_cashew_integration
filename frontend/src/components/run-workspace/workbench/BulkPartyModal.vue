@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, watch } from 'vue';
-import { Dialog, Button, frappeRequest, toast } from 'frappe-ui';
+import { Dialog, Button, FormLabel, Select, frappeRequest, toast } from 'frappe-ui';
 import LinkField from '@/components/shared/LinkField.vue';
 
 const props = defineProps({
@@ -11,6 +11,13 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'saved']);
 
 const form = reactive({ party_type: '', party: '' });
+// frappe-ui Select (reka) has no empty-string value, so 'none' stands for no party.
+const PARTY_TYPE_OPTIONS = [
+  { label: 'None', value: 'none' },
+  { label: 'Customer', value: 'Customer' },
+  { label: 'Supplier', value: 'Supplier' },
+];
+
 const saving = ref(false);
 
 function reset() { form.party_type = ''; form.party = ''; }
@@ -45,22 +52,22 @@ async function save() {
 </script>
 
 <template>
-  <Dialog :modelValue="open" @update:modelValue="(v) => emit('update:open', v)">
-    <template #body>
+  <Dialog :modelValue="open" @update:modelValue="(v) => emit('update:open', v)" bare>
+    <template #default>
       <div class="p-5 space-y-3">
         <h2 class="text-base font-semibold">Set party on {{ selectedRows.length }} row{{ selectedRows.length === 1 ? '' : 's' }}</h2>
         <p class="text-xs text-gray-500">Choose the party type and value. Existing party values on selected rows are overwritten.</p>
 
         <div>
-          <label class="text-xs font-medium text-gray-700 block mb-1">Party type</label>
-          <select v-model="form.party_type" class="text-sm border border-gray-300 rounded px-2 py-1 bg-white w-full">
-            <option value="">None</option>
-            <option value="Customer">Customer</option>
-            <option value="Supplier">Supplier</option>
-          </select>
+          <Select
+            label="Party type"
+            :options="PARTY_TYPE_OPTIONS"
+            :modelValue="form.party_type || 'none'"
+            @update:modelValue="(v) => (form.party_type = v === 'none' ? '' : v || '')"
+          />
         </div>
         <div v-if="form.party_type">
-          <label class="text-xs font-medium text-gray-700 block mb-1">Party</label>
+          <FormLabel label="Party" class="mb-1" />
           <!-- LinkField, NOT a bare <Autocomplete reference_doctype>: that prop is a
                no-op and the list would stay permanently empty (see LinkField.vue's
                header + CLAUDE.md rule 2). Mirrors ValidationFixModal's party picker. -->

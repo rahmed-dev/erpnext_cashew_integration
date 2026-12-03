@@ -23,6 +23,7 @@ import CategoryBreakdownCard from '@/components/finance-dashboard/CategoryBreakd
 import AssetBreakdownCard from '@/components/finance-dashboard/AssetBreakdownCard.vue';
 import RecentImportsStrip from '@/components/finance-dashboard/RecentImportsStrip.vue';
 import DashboardEmptyState from '@/components/finance-dashboard/DashboardEmptyState.vue';
+import EmptyState from '@/components/shared/EmptyState.vue';
 
 import { useCashewSettings, useDefaultPeriod } from '@/boot';
 import { subscribeList } from '@/realtime';
@@ -85,6 +86,12 @@ const companyCountResource = createResource({
   onSuccess: (count) => { state.showCompanySelector = Number(count || 0) > 1; },
 });
 
+const errorText = computed(() => {
+  const e = summary.error;
+  const detail = e?.messages?.[0] || e?.message || '';
+  return detail ? `The server said: ${detail}` : 'The server did not answer. Check the connection, then retry.';
+});
+
 const isEmpty = computed(() => {
   const d = summary.data;
   if (!d) return false;
@@ -141,7 +148,7 @@ function onTileClick(tileId) {
 
 <template>
   <div class="px-4 md:px-6 py-6 max-w-7xl mx-auto">
-    <PageHeader title="Finance Dashboard" subtitle="Period overview" :border="false">
+    <PageHeader title="Finance Dashboard" subtitle="Period overview">
       <template #actions>
         <PeriodSelector
           :preset="state.preset"
@@ -162,7 +169,18 @@ function onTileClick(tileId) {
       </template>
     </PageHeader>
 
-    <template v-if="summary.loading && !summary.data">
+    <!-- f017 c007 R2: a failed load draws no chart. frappe-ui keeps the last
+         data after a failed reload, so the charts would show the old period
+         while the selectors name the new one. -->
+    <EmptyState
+      v-if="summary.error && !summary.loading"
+      illustration="no-data"
+      title="Could not load the dashboard."
+      :body="errorText"
+      :primary="{ label: 'Retry', action: refetch }"
+    />
+
+    <template v-else-if="summary.loading && !summary.data">
       <BalanceTileGrid :data="null" />
       <div class="grid lg:grid-cols-2 gap-3 mt-3">
         <SkeletonBlock class="h-72" />
@@ -173,13 +191,18 @@ function onTileClick(tileId) {
 
     <DashboardEmptyState v-else-if="isEmpty" @new-import="router.push('/runs/new')" />
 
-    <template v-else-if="summary.data">
+    <div
+      v-else-if="summary.data"
+      :class="['transition-opacity', summary.loading && 'pointer-events-none opacity-60']"
+      :aria-busy="summary.loading"
+    >
       <BalanceTileGrid
         :data="summary.data.balance_tiles"
         :currency="summary.data.currency"
         :breakdowns="tileBreakdowns"
         :expense="summary.data.expense_total"
         :invoices="summary.data.invoices"
+        :net-worth="summary.data.series?.net_worth || null"
         @tile-click="onTileClick"
       />
 
@@ -195,9 +218,19 @@ function onTileClick(tileId) {
         not a shrunken desktop grid (f010 D2.c). Nothing here relies on a
         neighbour being beside it rather than above it.
       -->
+      <!-- f017 (Riz, manual test): the money flow comes first, right under the
+           number cards. Full width: the sankey carries three columns of labels
+           and is unreadable at half the page. -->
       <section class="mt-6">
-        <h2 class="text-xs font-semibold uppercase tracking-wide text-gray-500">Trends</h2>
-        <p class="text-xs text-gray-400 mt-0.5">How income and balances moved over the period</p>
+        <MoneyFlowSankey
+          :flow="summary.data.money_flow"
+          :currency="summary.data.currency"
+        />
+      </section>
+
+      <section class="mt-6">
+        <h2 class="text-lg font-semibold text-ink-gray-9">Trends</h2>
+        <p class="mt-0.5 text-sm text-ink-gray-5">How income and balances moved over the period</p>
 
         <div class="grid lg:grid-cols-2 gap-3 mt-2">
           <IncomeExpenseChart
@@ -228,8 +261,8 @@ function onTileClick(tileId) {
       </section>
 
       <section class="mt-6">
-        <h2 class="text-xs font-semibold uppercase tracking-wide text-gray-500">Where it went</h2>
-        <p class="text-xs text-gray-400 mt-0.5">The same spending by category, by day, and by route</p>
+        <h2 class="text-lg font-semibold text-ink-gray-9">Where it went</h2>
+        <p class="mt-0.5 text-sm text-ink-gray-5">The same spending by category and by day</p>
 
         <!-- Expense pair: the composition of the spending on the left, its
              distribution over time on the right. -->
@@ -245,18 +278,11 @@ function onTileClick(tileId) {
           />
         </div>
 
-        <!-- Full width, alone: the sankey carries three columns of labels and
-             is the one chart here that is unreadable at half the page. -->
-        <MoneyFlowSankey
-          :flow="summary.data.money_flow"
-          :currency="summary.data.currency"
-          class="mt-4"
-        />
       </section>
 
       <section v-if="hasBudgets" class="mt-6">
-        <h2 class="text-xs font-semibold uppercase tracking-wide text-gray-500">Goals and limits</h2>
-        <p class="text-xs text-gray-400 mt-0.5">Against the budgets set in Cashew, on their own cycles</p>
+        <h2 class="text-lg font-semibold text-ink-gray-9">Goals and limits</h2>
+        <p class="mt-0.5 text-sm text-ink-gray-5">Against the budgets set in Cashew, on their own cycles</p>
 
         <div class="grid lg:grid-cols-2 gap-3 mt-2 items-start">
           <SavingsGoalCard
@@ -271,8 +297,8 @@ function onTileClick(tileId) {
       </section>
 
       <section class="mt-6">
-        <h2 class="text-xs font-semibold uppercase tracking-wide text-gray-500">Holdings and imports</h2>
-        <p class="text-xs text-gray-400 mt-0.5">What the balances are made of, and where the data came from</p>
+        <h2 class="text-lg font-semibold text-ink-gray-9">Holdings and imports</h2>
+        <p class="mt-0.5 text-sm text-ink-gray-5">What the balances are made of, and where the data came from</p>
 
         <AssetBreakdownCard
           :items="summary.data.assets_by_account || []"
@@ -282,11 +308,10 @@ function onTileClick(tileId) {
         <RecentImportsStrip
           :runs="summary.data.recent_runs"
           class="mt-4"
-          @open="(run) => router.push(`/runs/${run.name}`)"
           @new-import="router.push('/runs/new')"
         />
       </section>
-    </template>
+    </div>
 
     <BalanceDetailModal
       :open="state.detailModal.open"

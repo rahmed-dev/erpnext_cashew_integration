@@ -1,1 +1,11 @@
 id: f008
+plan_ok: { date: 2026-12-03, words: "Yes I approve" }
+approved: { date: 2026-12-03, words: Approve }
+base: 92947066d3a25c5af1ca673396b0caa804896c56
+baseline: { cashew_integration.tests.test_integration: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_integrity: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_resync: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_sqlite_import: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_unmapped: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_budget_sync: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_dashboard_series: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 } }
+questions: []
+open_questions: []
+notes:
+  - { date: 2026-12-03, text: "Build waits: f015 must be done and deployed to erp.nstack.xyz before c001; c003 builds after f017 (same workbench files)." }
+  - { date: 2026-12-03, text: "f015 is done (2026-12-03). erp.nstack.xyz is no longer this app's site (Riz, 2026-12-03), so no live deploy gate. c001 can build now; c003 still builds after f017." }
+  - { date: 2026-12-03, text: "c001 and c002 built 2026-12-03. c003 waits for f017 (Riz chose to wait, 2026-12-03): build c003 only after f017 is built, then the self-check and fb-review. rahmed.dev row 24f81ru6c6 was restored by hand after a smoke test (see reviews/c002.md)." }

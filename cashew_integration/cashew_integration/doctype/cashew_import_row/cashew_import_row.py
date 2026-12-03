@@ -48,6 +48,17 @@ def insert_run_rows(run_name: str, rows: list[dict]) -> None:
 
 
 def delete_run_rows(run_name: str) -> None:
+    """Delete every row of a run, with the rows' allocation lines (f008).
+
+    ``frappe.db.delete`` skips the child-table cleanup of ``Document.delete``, so
+    the allocation lines are deleted first, by hand, or they are left orphaned.
+    """
+    row_names = frappe.get_all(ROW_DOCTYPE, filters={"import_run": run_name}, pluck="name")
+    if row_names:
+        frappe.db.delete(
+            "Cashew Row Allocation",
+            {"parenttype": ROW_DOCTYPE, "parent": ("in", row_names)},
+        )
     frappe.db.delete(ROW_DOCTYPE, {"import_run": run_name})
 
 

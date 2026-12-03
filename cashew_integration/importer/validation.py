@@ -19,6 +19,7 @@ Run-config failure raises frappe.ValidationError with code RUN_CONFIG_MISSING.
 
 import frappe
 
+from cashew_integration.importer.allocation import attach_allocations, validate_row_allocations
 from cashew_integration.importer.errors import set_row_validation_error
 
 
@@ -69,7 +70,14 @@ def validate_rows_at_queue_time(rows: list[dict]) -> None:
     """
     Apply all queue-time validation rules to *rows*.
     Mutates rows in-place. Transfer pairs are blocked atomically.
+
+    Also attaches each row's allocation lines (f008) as ``_allocations``: every
+    validate, arm, queue and worker path comes through here, so a bad allocation
+    blocks the run before any row posts, and the posting engine reads the lines
+    from the same dicts.
     """
+    attach_allocations(rows)
+
     # First pass: validate each row individually
     for row in rows:
         if row.get("validation_status") == "Error":
@@ -77,6 +85,8 @@ def validate_rows_at_queue_time(rows: list[dict]) -> None:
         if row.get("validation_status") == "Skipped":
             continue   # idempotency guard already handled
         _validate_single_row(row)
+        if row.get("validation_status") != "Error":
+            validate_row_allocations(row)
 
     # Second pass: propagate errors across transfer pairs atomically
     _propagate_transfer_pair_errors(rows)

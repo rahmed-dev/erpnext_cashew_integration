@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { Link } from 'frappe-ui/frappe';
+import LinkField from '@/components/shared/LinkField.vue';
 
 const props = defineProps({
   modelValue: { type: [String, null], default: null },
@@ -14,5 +14,5 @@ const value = computed({
 </script>
 
 <template>
-  <Link v-model="value" doctype="Company" placeholder="Company" />
+  <LinkField v-model="value" doctype="Company" placeholder="Company" />
 </template>

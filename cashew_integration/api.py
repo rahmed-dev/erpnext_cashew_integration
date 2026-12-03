@@ -39,6 +39,7 @@ from cashew_integration.importer.validation import (
     validate_party_present,
     check_category_account_class,
 )
+from cashew_integration.importer import allocation
 from cashew_integration.importer.idempotency import apply_idempotency_guard
 from cashew_integration.importer.realtime import emit_row_update_batch, emit_run_progress
 from cashew_integration.importer.worker import enqueue_run, enqueue_revert
@@ -81,6 +82,12 @@ def _row_patch(row) -> dict:
 _ROW_EXPLORER_MUTATION_ALLOWED_STATUSES = {
     "Draft", "Parsed", "Validated", "Failed", "Cancelled", "Revert-Failed",
 }
+
+# Row codes that only a mapping clears (at Validate Import). The queue-time
+# validator never reads resolved_erp_account / resolved_external_account, so a
+# row-level account override must not reset these codes: the row would turn
+# Valid with no ERP account and fail mid-post (f017 c001, q1).
+_MAPPING_ONLY_CODES = {"CASHEW_ACCOUNT_NOT_MAPPED", "EXTERNAL_ACCOUNT_NOT_MAPPED"}
 
 
 def _coerce_row_indices(value):
@@ -726,16 +733,34 @@ def row_explorer_set_party(
     if not target:
         frappe.throw(_("row_indices must not be empty."))
 
+    rows = [
+        r for r in get_run_rows(run.name)
+        if r.row_idx in target and not r.posted_docname and r.revert_status != "Reverted"
+    ]  # posted / reverted rows are read-only
+    # f008: a row's allocation lines name documents of its old party; one query
+    # finds the rows that hold lines.
+    allocated = set(frappe.get_all(
+        allocation.ALLOCATION_DOCTYPE,
+        filters={"parenttype": ROW_DOCTYPE, "parent": ("in", [r.name for r in rows] or [""])},
+        pluck="parent",
+        distinct=True,
+    ))
+
     updated = []
-    for r in get_run_rows(run.name):
-        if r.row_idx not in target:
-            continue
-        if r.posted_docname or r.revert_status == "Reverted":
-            continue  # posted / reverted rows are read-only
+    allocations_cleared = []
+    for r in rows:
+        party_changed = (r.resolved_party_type, r.resolved_party) != (party_type, party)
         r.resolved_party_type = party_type
         r.resolved_party      = party
-        # Clear any prior party-missing error before re-evaluating
-        if r.validation_error_code in ("LOAN_PARTY_MISSING", "PARTY_MISSING"):
+        if party_changed and r.name in allocated:
+            allocation.clear_row_allocations(r.name)
+            allocations_cleared.append(r.row_idx)
+        # Clear any prior party-missing error (and, with the lines gone, an
+        # allocation error) before re-evaluating
+        cleared_codes = ("LOAN_PARTY_MISSING", "PARTY_MISSING")
+        if r.row_idx in allocations_cleared:
+            cleared_codes += ("ALLOCATION_INVALID",)
+        if r.validation_error_code in cleared_codes:
             r.validation_status        = "Valid"
             r.validation_error_code    = None
             r.validation_error_message = None
@@ -754,7 +779,7 @@ def row_explorer_set_party(
 
     frappe.db.commit()
     emit_row_update_batch(run.name, [_row_patch(r) for r in updated])
-    return {"updated": updated}
+    return {"updated": updated, "allocations_cleared": allocations_cleared}
 
 
 @frappe.whitelist()
@@ -773,6 +798,10 @@ def row_explorer_set_account(
     INVALID_ACCOUNT_TYPE when the override resolves them — and re-raises them if
     it does not. ``account`` / ``external_account`` left ``None`` are unchanged;
     the revalidation still runs, so this doubles as an authoritative re-gate.
+
+    A row whose code is in ``_MAPPING_ONLY_CODES`` keeps its status, code and
+    message: only a mapping plus Validate Import clears it. Its override is
+    still written.
     """
     run = frappe.get_doc("Cashew Import Run", run_name)
     frappe.has_permission("Cashew Import Run", ptype="write", doc=run, throw=True)
@@ -807,9 +836,14 @@ def row_explorer_set_account(
     #    by validate_rows_at_queue_time.
     dicts = []
     target_dicts = {}
+    kept_names = set()  # target rows whose mapping-only code stays as is
     for r in rows:
         d = row_to_dict(r)
         if r.row_idx in target and not r.posted_docname:
+            if r.validation_error_code in _MAPPING_ONLY_CODES:
+                kept_names.add(r.name)
+                dicts.append(d)
+                continue
             d["validation_status"] = ""
             d["validation_error_code"] = None
             d["validation_error_message"] = None
@@ -823,6 +857,12 @@ def row_explorer_set_account(
     #    it to Valid (mirrors row_explorer_revalidate).
     updated = []
     for r in rows:
+        if r.name in kept_names:
+            frappe.db.set_value(ROW_DOCTYPE, r.name, {
+                k: r.get(k) for k in ("resolved_account", "resolved_external_account")
+            })
+            updated.append({f: r.get(f) for f in _ROW_EXPLORER_FIELDS})
+            continue
         if r.row_idx not in target_dicts:
             continue
         d = target_dicts[r.row_idx]
@@ -840,7 +880,8 @@ def row_explorer_set_account(
 
     frappe.db.commit()
     emit_row_update_batch(
-        run.name, [_row_patch(r) for r in rows if r.row_idx in target_dicts]
+        run.name,
+        [_row_patch(r) for r in rows if r.row_idx in target_dicts or r.name in kept_names],
     )
     return {"updated": updated}
 
@@ -864,14 +905,17 @@ def row_explorer_revalidate(
     parsed = _coerce_row_indices(row_indices)
     target = set(parsed) if parsed is not None else None
 
-    revalidated = []
-    for r in get_run_rows(run.name):
-        if target is not None and r.row_idx not in target:
-            continue
-        if r.posted_docname or r.validation_status == "Skipped":
-            continue
+    rows = [
+        r for r in get_run_rows(run.name)
+        if (target is None or r.row_idx in target)
+        and not r.posted_docname and r.validation_status != "Skipped"
+    ]
+    row_dicts = {r.name: row_to_dict(r) for r in rows}
+    allocation.attach_allocations(list(row_dicts.values()))  # f008: one query per run
 
-        row_dict = row_to_dict(r)
+    revalidated = []
+    for r in rows:
+        row_dict = row_dicts[r.name]
         # Reset prior validation state before re-evaluation
         row_dict["validation_status"]        = ""
         row_dict["validation_error_code"]    = None
@@ -910,6 +954,10 @@ def row_explorer_revalidate(
                 "Validate Import to re-pair both legs across the file.",
             )
 
+        # f008: the allocation lines must still fit the open documents.
+        if row_dict.get("validation_status") != "Error":
+            allocation.validate_row_allocations(row_dict)
+
         # If no validator fired, the row is clean — stamp Valid so the UI pill
         # doesn't show "Pending" for re-validated rows that previously read Valid.
         if not row_dict.get("validation_status"):
@@ -927,6 +975,84 @@ def row_explorer_revalidate(
     frappe.db.commit()
     emit_row_update_batch(run.name, [_row_patch(r) for r in revalidated])
     return {"revalidated": revalidated}
+
+
+# ---------------------------------------------------------------------------
+# f008 — allocations: a row pays open invoices or loan entries. The engine is
+# importer/allocation.py; these methods check the caller and parse the input.
+# ---------------------------------------------------------------------------
+
+def _load_row_and_run(row_name: str, ptype: str):
+    if not row_name or not frappe.db.exists(ROW_DOCTYPE, row_name):
+        frappe.throw(_("Import row {0} does not exist.").format(row_name), frappe.DoesNotExistError)
+    row = frappe.get_doc(ROW_DOCTYPE, row_name)
+    run = frappe.get_doc("Cashew Import Run", row.import_run)
+    frappe.has_permission("Cashew Import Run", ptype=ptype, doc=run, throw=True)
+    return row, run
+
+
+def _parse_allocation_lines(allocations) -> list[dict]:
+    if isinstance(allocations, str):
+        try:
+            allocations = json.loads(allocations or "[]")
+        except ValueError:
+            frappe.throw(_("allocations must be a JSON array."))
+    if not isinstance(allocations, list):
+        frappe.throw(_("allocations must be a JSON array."))
+    if len(allocations) > allocation.MAX_LINES:
+        frappe.throw(_("A row takes at most {0} allocation lines.").format(allocation.MAX_LINES))
+
+    lines = []
+    for line in allocations:
+        if not isinstance(line, dict):
+            frappe.throw(_("Each allocation line must be an object."))
+        missing = [k for k in ("reference_type", "reference_name", "allocated_amount") if not line.get(k)]
+        if missing:
+            frappe.throw(_("An allocation line has no {0}.").format(", ".join(missing)))
+        lines.append({
+            "reference_type": str(line["reference_type"]),
+            "reference_name": str(line["reference_name"]),
+            # flt reads a non-number as 0; check_allocations refuses an amount of 0
+            "allocated_amount": flt(line["allocated_amount"]),
+        })
+    return lines
+
+
+@frappe.whitelist(methods=["GET"])
+def row_open_documents(row_name: str) -> dict:
+    """The open documents a row can pay, its current lines and its amount, all in
+    the party account currency. ``editable`` says whether the row takes a save."""
+    row, run = _load_row_and_run(row_name, "read")
+    row_dict = row_to_dict(row)
+    row_dict["_row_name"] = row.name
+    row_dict["_allocations"] = [
+        {k: a.get(k) for k in ("reference_type", "reference_name", "allocated_amount", "account_currency")}
+        for a in row.allocations
+    ]
+    view = allocation.open_documents_view(row_dict, run.company)
+    view["editable"] = run.status in _ROW_EXPLORER_MUTATION_ALLOWED_STATUSES and not row.posted_docname
+    view["run_status"] = run.status
+    return view
+
+
+@frappe.whitelist(methods=["POST"])
+def set_row_allocations(row_name: str, allocations) -> dict:
+    """Replace the allocation lines of a row. An empty list clears them."""
+    row, run = _load_row_and_run(row_name, "write")
+    if run.status not in _ROW_EXPLORER_MUTATION_ALLOWED_STATUSES:
+        frappe.throw(_("Cannot edit rows when run status is {0}.").format(run.status))
+    if row.posted_docname:
+        frappe.throw(_("Row {0} is already posted as {1} {2}.").format(
+            row.row_idx, row.posted_doctype, row.posted_docname))
+    return allocation.set_row_allocations(row.name, _parse_allocation_lines(allocations))
+
+
+@frappe.whitelist(methods=["GET"])
+def run_allocation_summary(run_name: str) -> dict:
+    """Per row name of the run: eligible, count, allocated, advance, currency."""
+    run = frappe.get_doc("Cashew Import Run", run_name)
+    frappe.has_permission("Cashew Import Run", ptype="read", doc=run, throw=True)
+    return allocation.run_allocation_summary(run.name, run.company)
 
 
 # ---------------------------------------------------------------------------
@@ -1372,6 +1498,20 @@ def _recent_runs(company: str) -> list[dict]:
         limit=5,
         ignore_permissions=False,
     )
+
+
+@frappe.whitelist(methods=["GET"])
+def get_validation_error_guide() -> dict:
+    """Plain-language guide for every row validation code: what is wrong, what
+    to do, and which control of the SPA fix dialog fixes it.
+
+    Static text (no document data), gated on read access to Cashew Import Run
+    like ``get_import_row_field_guide``. Text lives in
+    cashew_integration/importer/error_guide.py.
+    """
+    frappe.has_permission("Cashew Import Run", "read", throw=True)
+    from cashew_integration.importer.error_guide import build_error_guide
+    return build_error_guide()
 
 
 @frappe.whitelist()

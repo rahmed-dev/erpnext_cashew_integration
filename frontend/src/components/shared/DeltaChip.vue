@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { Badge } from 'frappe-ui';
 import { ArrowUp, ArrowDown, Minus } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -34,16 +35,13 @@ const Icon = computed(() => {
 </script>
 
 <template>
-  <span
+  <Badge
     v-if="delta != null"
-    :class="[
-      'inline-flex items-center gap-0.5 text-[10px] font-medium px-1 py-0 rounded',
-      tone === 'pos' && 'text-green-700 bg-green-50',
-      tone === 'neg' && 'text-red-700 bg-red-50',
-      tone === 'neutral' && 'text-gray-500 bg-gray-50',
-    ]"
+    size="sm"
+    variant="subtle"
+    :theme="tone === 'pos' ? 'green' : tone === 'neg' ? 'red' : 'gray'"
   >
-    <component :is="Icon" :size="9" />
+    <template #prefix><component :is="Icon" :size="10" /></template>
     <span v-if="pct != null">{{ Math.abs(pct) }}%</span>
-  </span>
+  </Badge>
 </template>

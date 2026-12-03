@@ -1,5 +1,5 @@
 <script setup>
-import { Button } from 'frappe-ui';
+import { Button, Checkbox } from 'frappe-ui';
 import StatusPill from '@/components/shared/StatusPill.vue';
 import AmountDisplay from '@/components/shared/AmountDisplay.vue';
 import RowKebabMenu from './RowKebabMenu.vue';
@@ -16,20 +16,27 @@ const emit = defineEmits(['select-toggle', 'row-action', 'row-click']);
 <template>
   <article
     :class="[
-      'rounded-lg border border-gray-200 bg-white p-3',
+      'relative rounded-6 border border-outline-gray-2 bg-surface-base p-3',
       row.validation_status === 'Error' && 'border-l-2 border-l-red-500',
       row.validation_status === 'Skipped' && 'border-l-2 border-l-amber-500',
       row.is_duplicate && 'opacity-60',
       pulse && 'animate-pulse-once',
     ]"
-    @click="emit('row-click', row)"
   >
+    <!-- f017 c006: the card opens the drawer through a stretched button; each
+         control after it is `relative`, so it sits above it. -->
+    <Button
+      variant="ghost"
+      class="!absolute inset-0 !h-full !w-full !bg-transparent"
+      :aria-label="`Open row ${row.row_idx}`"
+      @click="emit('row-click', row)"
+    />
     <header class="flex items-start gap-2">
-      <input type="checkbox" class="rounded border-gray-300 text-[var(--cs-accent)] focus:ring-[var(--cs-accent)]" :checked="selected" @click.stop @change="emit('select-toggle', row.row_idx)" />
+      <Checkbox class="relative" :modelValue="selected" :aria-label="`Select row ${row.row_idx}`" @update:modelValue="() => emit('select-toggle', row.row_idx)" />
       <span class="text-xs text-gray-500 tabular-nums">#{{ row.row_idx }}</span>
       <span class="ml-auto inline-flex items-center gap-1">
         <StatusPill kind="row-validation" :value="row.validation_status" />
-        <RowKebabMenu :row="row" :editable="editable" @action="(p) => emit('row-action', p)" />
+        <RowKebabMenu class="relative" :row="row" :editable="editable" @action="(p) => emit('row-action', p)" />
       </span>
     </header>
 
@@ -55,7 +62,7 @@ const emit = defineEmits(['select-toggle', 'row-action', 'row-click']);
     <p v-if="row.validation_error_message" class="text-xs text-red-700 mt-1 line-clamp-2">{{ row.validation_error_message }}</p>
 
     <div v-if="editable && row.validation_status === 'Error'" class="mt-2">
-      <Button variant="subtle" theme="red" size="sm" @click.stop="emit('row-action', { action: 'fix', row })">Fix this row</Button>
+      <Button class="relative" variant="subtle" theme="red" size="sm" @click="emit('row-action', { action: 'fix', row })">Fix this row</Button>
     </div>
   </article>
 </template>

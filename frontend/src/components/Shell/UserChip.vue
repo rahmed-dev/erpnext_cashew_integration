@@ -1,7 +1,6 @@
 <script setup>
 import { useSession } from '@/boot';
-import { Avatar, Dropdown } from 'frappe-ui';
-import { ChevronUp } from 'lucide-vue-next';
+import { Avatar, Button, Dropdown } from 'frappe-ui';
 
 const session = useSession();
 
@@ -16,27 +15,25 @@ function backToDesk() {
 }
 
 const options = [
-  { label: 'Open profile', onClick: openProfile },
-  { label: 'Back to Desk', onClick: backToDesk },
-  { label: 'Log out', onClick: logout },
+  { label: 'Open profile', icon: 'lucide-user', onClick: openProfile },
+  { label: 'Back to Desk', icon: 'lucide-arrow-left', onClick: backToDesk },
+  { label: 'Log out', icon: 'lucide-log-out', onClick: logout },
 ];
 </script>
 
 <template>
-  <Dropdown placement="top-start" :options="options">
-    <template #default="{ open }">
-      <button
-        type="button"
-        class="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-50 text-left"
-        :aria-expanded="open"
-      >
+  <Dropdown side="top" align="start" :options="options">
+    <Button variant="ghost" class="h-auto w-full justify-start py-1.5">
+      <template #prefix>
         <Avatar :label="session.fullName" :image="session.image" size="sm" />
-        <span class="flex-1 min-w-0">
-          <span class="block text-sm font-medium leading-tight truncate">{{ session.fullName }}</span>
-          <span class="block text-[11px] text-gray-500 leading-tight truncate">{{ session.user }}</span>
-        </span>
-        <ChevronUp :size="14" class="text-gray-400" />
-      </button>
-    </template>
+      </template>
+      <span class="min-w-0 flex-1 text-left">
+        <span class="block truncate text-sm font-medium leading-tight">{{ session.fullName }}</span>
+        <span class="block truncate text-xs leading-tight text-ink-gray-5">{{ session.user }}</span>
+      </span>
+      <template #suffix>
+        <span class="lucide-chevrons-up-down size-4 text-ink-gray-5" />
+      </template>
+    </Button>
   </Dropdown>
 </template>

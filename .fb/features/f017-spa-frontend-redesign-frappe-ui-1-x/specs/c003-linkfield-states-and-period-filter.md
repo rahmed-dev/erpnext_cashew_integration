@@ -103,7 +103,7 @@ Manual on the dev site (`~/benches/v16`, site `rahmed.dev`):
   Repeat on a phone-width window through the Filters sheet (item 7).
 
 ## Tasks
-- [ ] `LinkField` status, retry and empty text
-- [ ] `PeriodFilter` single `change` event
-- [ ] `FilterBar` `setPeriodChange` on both uses
+- [x] `LinkField` status, retry and empty text
+- [x] `PeriodFilter` single `change` event
+- [x] `FilterBar` `setPeriodChange` on both uses
 - [ ] `bench build --app cashew_integration`; run the manual checks

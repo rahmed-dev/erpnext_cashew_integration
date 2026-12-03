@@ -43,7 +43,7 @@ const tiles = computed(() => {
       v-for="tile in tiles"
       :key="tile.label"
       :class="[
-        'rounded border border-gray-200 px-3 py-2 bg-white',
+        'rounded-4 border border-gray-200 px-3 py-2 bg-white',
         tile.wide ? 'min-w-[220px]' : 'min-w-[120px]',
       ]"
     >

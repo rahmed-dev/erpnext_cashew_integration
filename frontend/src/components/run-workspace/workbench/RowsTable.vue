@@ -1,13 +1,25 @@
 <script setup>
+/*
+ * RowsTable — f017 c006: the workbench table on the frappe-ui list
+ * (frappe-ui/list). Each column's width is its `track` in the column registry.
+ *
+ * A row opens the drawer on click and also holds controls (checkbox, party
+ * edit, Fix, kebab). A row cannot be a button and hold buttons, so each row is
+ * static with a stretched transparent button under the controls; every control
+ * gets `relative` to sit above it (frappe-ui list docs, "Clickable rows with
+ * buttons"). The list's own `selectable` is not used: it turns a row click into
+ * a toggle, and the workbench keeps its own selection Set and events.
+ */
 import { computed } from 'vue';
-import { Button } from 'frappe-ui';
-import { COLUMN_DEFS, colDef } from './registries/columns';
+import { Button, Checkbox } from 'frappe-ui';
+import { List, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRows, ListRow, ListCell } from 'frappe-ui/list';
+import { colDef } from './registries/columns';
 
 import StatusPill from '@/components/shared/StatusPill.vue';
 import AmountDisplay from '@/components/shared/AmountDisplay.vue';
 import InlinePartyEdit from './InlinePartyEdit.vue';
 import RowKebabMenu from './RowKebabMenu.vue';
-import { ChevronUp, ChevronDown, ExternalLink, ArrowUpDown } from 'lucide-vue-next';
+import { ExternalLink } from 'lucide-vue-next';
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
@@ -17,40 +29,37 @@ const props = defineProps({
   runName: { type: [String, null], default: null },
   sort: { type: [Object, null], default: null },
   recentPatches: { type: Set, default: () => new Set() },
+  filtered: { type: Boolean, default: false },
 });
-const emit = defineEmits(['select-toggle', 'select-all', 'row-action', 'row-click', 'sort', 'row-saved']);
+const emit = defineEmits(['select-toggle', 'select-all', 'row-action', 'row-click', 'sort', 'row-saved', 'clear-filters']);
 
 const allSelected = computed(() => props.rows.length > 0 && props.rows.every((r) => props.selected.has(r.row_idx)));
+const someSelected = computed(() => !allSelected.value && props.rows.some((r) => props.selected.has(r.row_idx)));
+
+const columns = computed(() => props.visibleColumns.map((cid) => colDef(cid)?.track || '8rem'));
 
 function header(id) { return colDef(id); }
 
-function thClass(col) {
+function cellClass(col) {
   return [
-    'px-2 py-1.5 text-left text-[10px] uppercase tracking-wide font-semibold text-gray-500 bg-gray-50 whitespace-nowrap',
-    col.sticky === 'left' && 'sticky left-0 z-10',
-    col.sticky === 'right' && 'sticky right-0 z-10',
-    col.align === 'right' && 'text-right',
-  ];
-}
-
-function tdClass(col, row) {
-  return [
-    'px-2 py-1.5 text-sm',
-    col.sticky === 'left' && 'sticky left-0 bg-white',
-    col.sticky === 'right' && 'sticky right-0 bg-white',
-    col.align === 'right' && 'text-right',
+    col.align === 'right' && 'justify-end text-right',
     col.tabular && 'tabular-nums',
+    'text-sm',
   ];
 }
 
 function rowClass(row) {
   return [
-    'border-t border-gray-100 hover:bg-gray-50/60 cursor-pointer',
+    'hover:bg-surface-gray-1',
     row.validation_status === 'Error' && 'border-l-2 border-l-red-500',
     row.validation_status === 'Skipped' && 'border-l-2 border-l-amber-500',
     row.is_duplicate && 'opacity-60',
     props.recentPatches.has(row.row_idx) && 'animate-pulse-once',
   ];
+}
+
+function sortDirection(cid) {
+  return props.sort?.column === cid ? props.sort.dir : null;
 }
 
 function toggleSort(col) {
@@ -61,59 +70,50 @@ function toggleSort(col) {
     emit('sort', { column: col.id, dir: 'asc' });
   }
 }
-
-function onHeaderSelectAll() {
-  emit('select-all', !allSelected.value);
-}
 </script>
 
 <template>
-  <div class="overflow-x-auto rounded-lg border border-gray-200 bg-white relative">
-    <table class="min-w-full text-sm">
-      <thead class="sticky top-0 z-10">
-        <tr>
-          <th
+  <div class="overflow-x-auto rounded-6 border border-outline-gray-2 bg-surface-base">
+    <List :columns="columns" class="min-w-max list-row-px-2" divider="full">
+      <ListHeader class="bg-surface-gray-1">
+        <template v-for="cid in visibleColumns" :key="cid">
+          <ListHeaderCell v-if="header(cid)?.renderer === 'select-checkbox'">
+            <Checkbox
+              :modelValue="allSelected"
+              :indeterminate="someSelected"
+              aria-label="Select all rows"
+              @update:modelValue="() => emit('select-all', !allSelected)"
+            />
+          </ListHeaderCell>
+          <ListHeaderCellSort
+            v-else-if="header(cid)?.sortable"
+            :direction="sortDirection(cid)"
+            :align="header(cid)?.align === 'right' ? 'end' : 'start'"
+            @click="toggleSort(header(cid))"
+          >{{ header(cid)?.header }}</ListHeaderCellSort>
+          <ListHeaderCell v-else>{{ header(cid)?.header }}</ListHeaderCell>
+        </template>
+      </ListHeader>
+
+      <ListRows :items="rows" row-key="row_idx" v-slot="{ item: row, value }">
+        <ListRow :value="value" :class="rowClass(row)">
+          <Button
+            variant="ghost"
+            class="!absolute inset-0 !h-full !w-full !bg-transparent rounded-none"
+            :aria-label="`Open row ${row.row_idx}`"
+            @click="emit('row-click', row)"
+          />
+          <ListCell
             v-for="cid in visibleColumns"
             :key="cid"
-            :class="thClass(header(cid))"
-            @click="header(cid)?.sortable && toggleSort(header(cid))"
-          >
-            <template v-if="header(cid)?.renderer === 'select-checkbox'">
-              <input type="checkbox" class="rounded border-gray-300 text-[var(--cs-accent)] focus:ring-[var(--cs-accent)]" :checked="allSelected" @change="onHeaderSelectAll" />
-            </template>
-            <template v-else>
-              <span class="inline-flex items-center gap-1">
-                {{ header(cid)?.header }}
-                <template v-if="header(cid)?.sortable">
-                  <ChevronUp v-if="sort?.column === cid && sort.dir === 'asc'" :size="11" />
-                  <ChevronDown v-else-if="sort?.column === cid && sort.dir === 'desc'" :size="11" />
-                  <ArrowUpDown v-else :size="11" class="opacity-40" />
-                </template>
-              </span>
-            </template>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="row in rows"
-          :key="row.row_idx"
-          :class="rowClass(row)"
-          @click="emit('row-click', row)"
-        >
-          <td
-            v-for="cid in visibleColumns"
-            :key="cid"
-            :class="tdClass(header(cid), row)"
-            @click.stop
+            :class="cellClass(header(cid))"
           >
             <template v-if="header(cid).renderer === 'select-checkbox'">
-              <input
-                type="checkbox"
-                class="rounded border-gray-300 text-[var(--cs-accent)] focus:ring-[var(--cs-accent)]"
-                :checked="selected.has(row.row_idx)"
-                @change="emit('select-toggle', row.row_idx)"
-                @click.stop
+              <Checkbox
+                class="relative"
+                :modelValue="selected.has(row.row_idx)"
+                :aria-label="`Select row ${row.row_idx}`"
+                @update:modelValue="() => emit('select-toggle', row.row_idx)"
               />
             </template>
             <template v-else-if="header(cid).renderer === 'validation-pill'">
@@ -121,49 +121,50 @@ function onHeaderSelectAll() {
             </template>
             <template v-else-if="header(cid).renderer === 'type-pill'">
               <StatusPill v-if="row.txn_type" kind="txn-type" :value="row.txn_type" />
-              <span v-else class="text-gray-400">—</span>
+              <span v-else class="text-ink-gray-4">—</span>
             </template>
             <template v-else-if="header(cid).renderer === 'date-short'">
               {{ row.txn_date || '—' }}
             </template>
-            <template v-else-if="header(cid).renderer === 'amount-signed'">
+            <div v-else-if="header(cid).renderer === 'amount-signed'" class="text-right">
               <AmountDisplay :amount="row.base_amount" :currency="row.company_currency || 'PKR'" :signed="true" />
               <div
                 v-if="row.source_currency && row.source_currency !== (row.company_currency || 'PKR')"
-                class="text-xs text-gray-500"
+                class="text-xs text-ink-gray-5"
                 :title="`Original amount in ${row.source_currency}`"
               >
                 <AmountDisplay :amount="row.raw_amount" :currency="row.source_currency" />
               </div>
-            </template>
-            <template v-else-if="header(cid).renderer === 'category-with-sub'">
-              <div class="text-sm">{{ row.category || '—' }}</div>
-              <div v-if="row.sub_category" class="text-xs text-gray-500">{{ row.sub_category }}</div>
-            </template>
+            </div>
+            <div v-else-if="header(cid).renderer === 'category-with-sub'" class="min-w-0">
+              <div class="truncate text-sm">{{ row.category || '—' }}</div>
+              <div v-if="row.sub_category" class="truncate text-xs text-ink-gray-5">{{ row.sub_category }}</div>
+            </div>
             <template v-else-if="header(cid).renderer === 'truncated'">
-              <span class="line-clamp-2 max-w-[24ch]" :title="row[header(cid).field]">{{ row[header(cid).field] || '' }}</span>
+              <!-- f017: most Cashew rows have no title; show the note in gray then. -->
+              <span v-if="cid === 'title' && !row.title && row.note" class="line-clamp-2 text-ink-gray-5" :title="row.note">{{ row.note }}</span>
+              <span v-else class="line-clamp-2" :title="row[header(cid).field]">{{ row[header(cid).field] || '' }}</span>
             </template>
             <template v-else-if="header(cid).renderer === 'error-text'">
               <span class="text-xs text-red-700 line-clamp-2" :title="row.validation_error_message">{{ row.validation_error_message || '' }}</span>
             </template>
             <template v-else-if="header(cid).renderer === 'party-edit'">
-              <InlinePartyEdit :row="row" :run-name="runName" :editable="editable" @saved="emit('row-saved')" />
+              <InlinePartyEdit class="relative" :row="row" :run-name="runName" :editable="editable" @saved="emit('row-saved')" />
             </template>
             <template v-else-if="header(cid).renderer === 'posted-link'">
               <a
                 v-if="row.posted_docname"
-                class="inline-flex items-center gap-1 text-[var(--cs-accent)] hover:underline text-xs"
+                class="relative inline-flex items-center gap-1 text-xs text-ink-blue-link hover:underline"
                 :href="`/app/${(row.posted_doctype || '').toLowerCase().replace(/ /g, '-')}/${row.posted_docname}`"
                 target="_blank"
-                @click.stop
               >
                 {{ row.posted_docname }}
                 <ExternalLink :size="11" />
               </a>
-              <span v-else class="text-gray-400">—</span>
+              <span v-else class="text-ink-gray-4">—</span>
             </template>
             <template v-else-if="header(cid).renderer === 'revert-pill'">
-              <span v-if="!row.revert_status" class="text-gray-400">—</span>
+              <span v-if="!row.revert_status" class="text-ink-gray-4">—</span>
               <!-- Shared pill, not a local class map: the local one keyed off
                    'Failed' and 'Pending', which are not values this field can hold
                    (the doctype has Reverted / Revert-Failed / Cancelled Externally /
@@ -180,20 +181,23 @@ function onHeaderSelectAll() {
                   variant="subtle"
                   theme="red"
                   size="sm"
-                  @click.stop="emit('row-action', { action: 'fix', row })"
-                >Fix</Button>
-                <RowKebabMenu :row="row" :editable="editable" @action="(p) => emit('row-action', p)" />
+                  label="Fix"
+                  class="relative"
+                  @click="emit('row-action', { action: 'fix', row })"
+                />
+                <RowKebabMenu class="relative" :row="row" :editable="editable" @action="(p) => emit('row-action', p)" />
               </div>
             </template>
             <template v-else>
               <span :class="header(cid).tabular ? 'tabular-nums' : ''">{{ row[header(cid).field] ?? '—' }}</span>
             </template>
-          </td>
-        </tr>
-        <tr v-if="rows.length === 0">
-          <td :colspan="visibleColumns.length" class="px-3 py-6 text-center text-sm text-gray-500">No rows match the current filters.</td>
-        </tr>
-      </tbody>
-    </table>
+          </ListCell>
+        </ListRow>
+      </ListRows>
+      <div v-if="rows.length === 0" class="flex flex-col items-center gap-2 px-3 py-6 text-sm text-ink-gray-5">
+        <p>{{ filtered ? 'No rows match the current filters.' : 'This run has no rows.' }}</p>
+        <Button v-if="filtered" variant="subtle" label="Clear filters" @click="emit('clear-filters')" />
+      </div>
+    </List>
   </div>
 </template>

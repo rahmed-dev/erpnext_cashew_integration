@@ -8,11 +8,13 @@ After: none
 The server holds a plain-language guide for every row error code the importer sets, and a
 whitelisted method returns it to the SPA. A patch raises the run naming counter to the
 highest existing run number of each year, so a new run no longer fails with
-`DuplicateEntryError`.
+`DuplicateEntryError`. `row_explorer_set_account` no longer clears a "Cashew account not
+mapped" code, so a row-only account pick cannot make such a row Valid (q1, Riz 2026-12-03).
 
 ## Files
 - cashew_integration/importer/error_guide.py: the guide table and its reader (new)
 - cashew_integration/api.py: `get_validation_error_guide` beside `get_import_row_field_guide` (extend)
+- cashew_integration/api.py: `row_explorer_set_account` keeps the two account-mapping codes (extend)
 - cashew_integration/patches/v1_0/raise_import_run_series.py: the counter patch (new)
 - cashew_integration/patches.txt: the patch line under `[post_model_sync]` (extend)
 
@@ -31,6 +33,16 @@ Layout: `cashew_integration/cashew_integration/AGENTS.md`. The app keeps every S
 - `api.get_validation_error_guide() -> dict`: `@frappe.whitelist(methods=["GET"])`. First line
   `frappe.has_permission("Cashew Import Run", "read", throw=True)`, then returns
   `build_error_guide()`. No document data.
+- `api.row_explorer_set_account` (existing, guard added): new module constant
+  `_MAPPING_ONLY_CODES = {"CASHEW_ACCOUNT_NOT_MAPPED", "EXTERNAL_ACCOUNT_NOT_MAPPED"}`.
+  In step 2, a target row whose `validation_error_code` is in that set is not reset and
+  not passed to the write-back of step 3: it keeps its status, code and message. Its
+  `resolved_account` / `resolved_external_account` override is still written. Why: the
+  queue check never reads `resolved_erp_account` or `resolved_external_account`, so a
+  reset turned the row Valid with no ERP account, and the worker failed it mid-post
+  (`importer/posting.py`). Only Validate Import, after a mapping in the Unmapped panel,
+  clears these codes. The guard serves the SPA dialog and the Desk row explorer, which
+  both call this method.
 - `raise_import_run_series.execute()`: reads all `Cashew Import Run` names with
   `frappe.get_all(..., pluck="name")`. Keeps names that match
   `^(CASHEW-IMPORT-\d{4}-)(\d{6})$`; groups them by the prefix; takes the highest number
@@ -52,7 +64,7 @@ The code table (20 codes; the setter of each code stays its owner):
 | CATEGORY_ACCOUNT_CLASS_MISMATCH | `validation.py`, `api.py` | none |
 | PARTY_MISSING, LOAN_PARTY_MISSING | `validation.py` | party |
 | EXCHANGE_RATE_MISSING, EXCHANGE_RATE_INVALID | `validation.py` | none |
-| TRANSFER_PAIR_INCOMPLETE | `validation.py`, `api.py` | none |
+| TRANSFER_PAIR_INCOMPLETE | `validation.py`, `api.py`, `parser.py`, `worker.py` | none |
 | TRANSFER_JV_IMBALANCE, TRANSFER_RATE_UNAVAILABLE | `importer/posting.py` | none |
 | RESYNC_PERIOD_CLOSED | `importer/resync.py` | none |
 | POSTING_ERROR | `importer/worker.py` (fallback code) | none |
@@ -82,6 +94,9 @@ None. One line in `patches.txt` under `[post_model_sync]`:
 - The patch runs at migrate as Administrator; no user input.
 
 ## Errors
+- `row_explorer_set_account` on a row with a mapping-only code returns that row in
+  `updated` with its code unchanged; no error. The c004 dialog shows no Save for these
+  codes, so only the Desk row explorer or a direct call meets this path.
 - The guide method has no failure path besides the permission check.
 - The patch only raises a counter, never lowers it, so a second run prints "unchanged" for
   each prefix and writes nothing. A name that does not match the pattern (a renamed run) is
@@ -112,9 +127,10 @@ None. c004 shows the guide.
 | New run insert | `frontend/src/components/run-workspace/sections/UploadSection.vue:47` (`frappe.client.insert`) | the counter is set lower than an existing run |
 | Desk new run | Cashew Import Run form | same |
 | SPA fix dialog (c004) | `ValidationFixModal.vue` | the guide shape changes |
+| Desk row explorer | `cashew-row-explorer` page, account picker | it expects a mapping-only code to clear |
 
 ### Frappe blast radius
-- **Server:** one new whitelisted method; no `doc_events`, no controller change, no job.
+- **Server:** one new whitelisted method; a guard in `row_explorer_set_account`; no `doc_events`, no controller change, no job.
 - **Client:** c004 calls the new method. No Desk script.
 - **Metadata:** none.
 - **Data:** the `Series` rows of `CASHEW-IMPORT-YYYY-` only. No row of any DocType changes.
@@ -152,10 +168,16 @@ reversible (a raised counter only skips unused numbers).
 - A `Series` row at 30 with runs up to 18: the patch leaves 30.
 - A second run of the patch changes nothing.
 
+`cashew_integration/tests/test_error_guide.py` (guard):
+- A row with CASHEW_ACCOUNT_NOT_MAPPED and one with EXTERNAL_ACCOUNT_NOT_MAPPED: a call to
+  `row_explorer_set_account` with an account keeps status Error and the code. A row with
+  GROUP_ACCOUNT in the same call still clears when the account is a leaf.
+
 ## Tasks
-- [ ] `importer/error_guide.py` with the 20 entries, `FALLBACK` and `build_error_guide`
-- [ ] `get_validation_error_guide` in `api.py` with its permission check
-- [ ] `patches/v1_0/raise_import_run_series.py` and its line in `patches.txt`
+- [x] `importer/error_guide.py` with the 20 entries, `FALLBACK` and `build_error_guide`
+- [x] `get_validation_error_guide` in `api.py` with its permission check
+- [x] guard `_MAPPING_ONLY_CODES` in `row_explorer_set_account`
+- [x] `patches/v1_0/raise_import_run_series.py` and its line in `patches.txt`
 - [ ] on the dev site (`~/benches/v16`, site `rahmed.dev`, never `personal-bench`):
       `bench --site rahmed.dev migrate`; read the printed counts; insert a run in the SPA
       and check its name

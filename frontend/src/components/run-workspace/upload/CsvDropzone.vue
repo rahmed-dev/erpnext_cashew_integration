@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { toast } from 'frappe-ui';
-import { Upload, FileText, X } from 'lucide-vue-next';
+import { Button, toast } from 'frappe-ui';
+import { Upload, FileText } from 'lucide-vue-next';
 
 const props = defineProps({
   modelValue: { type: [String, null], default: null },
@@ -80,14 +80,18 @@ async function onFile(file) {
       credentials: 'same-origin',
       body: fd,
     });
+    // A non-2xx answer and a network error are toasted once by the global
+    // interceptor (errors.js); only a 2xx answer with no file URL is left here.
+    if (!res.ok) return;
     const json = await res.json();
-    if (!res.ok || !json?.message?.file_url) {
-      throw new Error(json?.exception || 'Upload failed');
+    if (!json?.message?.file_url) {
+      toast.error('Could not upload file', { description: 'The server returned no file URL.' });
+      return;
     }
     fileInfo.value = { name: file.name, size: file.size, url: json.message.file_url };
     emit('update:modelValue', json.message.file_url);
-  } catch (e) {
-    toast.error(e?.message || 'Could not upload file.');
+  } catch (_e) {
+    // network error: already toasted by the interceptor
   } finally {
     uploading.value = false;
   }
@@ -114,7 +118,10 @@ function clearFile() {
 
 <template>
   <div>
-    <!-- Kept OUTSIDE the dropzone: a click dispatched on an input nested inside the
+    <!-- f017 c006: the one native control left in the SPA. frappe-ui FileUploader
+         hides its input with display:none, which iOS Safari will not open from a
+         script (below), and it has no drop target.
+         Kept OUTSIDE the dropzone: a click dispatched on an input nested inside the
          dropzone bubbles back to its @click handler and re-opens the picker, which
          mobile browsers abort. Visually hidden rather than display:none — iOS Safari
          ignores programmatic .click() on a display:none input. -->
@@ -132,7 +139,7 @@ function clearFile() {
     <div
       v-if="!fileInfo"
       :class="[
-        'rounded-lg border-2 border-dashed p-6 flex flex-col items-center justify-center gap-2 text-center cursor-pointer',
+        'rounded-6 border-2 border-dashed p-6 flex flex-col items-center justify-center gap-2 text-center cursor-pointer',
         hover ? 'border-[var(--cs-accent)] bg-[var(--cs-accent-50)]' : 'border-gray-300 bg-gray-50 hover:border-gray-400',
         disabled && 'opacity-50 cursor-not-allowed',
       ]"
@@ -151,23 +158,15 @@ function clearFile() {
       <div class="text-xs text-gray-500">{{ hintCopy }}</div>
     </div>
 
-    <div v-else class="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 bg-white">
-      <span class="inline-flex items-center justify-center w-8 h-8 bg-[var(--cs-accent-50)] text-[var(--cs-accent)] rounded">
+    <div v-else class="flex items-center gap-3 rounded-6 border border-gray-200 px-3 py-2 bg-white">
+      <span class="inline-flex items-center justify-center w-8 h-8 bg-[var(--cs-accent-50)] text-[var(--cs-accent)] rounded-4">
         <FileText :size="16" />
       </span>
       <div class="flex-1 min-w-0">
         <div class="text-sm text-gray-900 truncate">{{ fileInfo.name }}</div>
         <div class="text-xs text-gray-500">{{ (fileInfo.size / 1024).toFixed(1) }} KB</div>
       </div>
-      <button
-        type="button"
-        class="h-7 w-7 rounded hover:bg-gray-100 flex items-center justify-center text-gray-500"
-        aria-label="Remove file"
-        :disabled="disabled"
-        @click="clearFile"
-      >
-        <X :size="14" />
-      </button>
+      <Button variant="ghost" icon="lucide-x" aria-label="Remove file" :disabled="disabled" @click="clearFile" />
     </div>
   </div>
 </template>

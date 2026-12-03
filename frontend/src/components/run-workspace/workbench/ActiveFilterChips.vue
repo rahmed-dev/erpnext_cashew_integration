@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { X } from 'lucide-vue-next';
+import { Badge, Button } from 'frappe-ui';
 import { FILTER_FACETS } from './registries/filters';
 
 const props = defineProps({
@@ -23,27 +23,18 @@ const chips = computed(() => {
 
 <template>
   <div v-if="chips.length || search" class="flex flex-wrap items-center gap-2">
-    <span
-      v-if="search"
-      class="inline-flex items-center gap-1 text-xs bg-[var(--cs-accent-50)] text-[var(--cs-accent)] px-2 py-0.5 rounded-full"
-    >
+    <Badge v-if="search" theme="blue" variant="subtle">
       Search: "{{ search }}"
-      <button class="hover:bg-white/40 rounded-full p-0.5" @click="emit('clear-search')"><X :size="10" /></button>
-    </span>
-    <span
-      v-for="chip in chips"
-      :key="chip.id"
-      class="inline-flex items-center gap-1 text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full"
-    >
+      <template #suffix>
+        <Button variant="ghost" size="sm" icon="lucide-x" class="!h-4 !w-4" aria-label="Clear search" @click="emit('clear-search')" />
+      </template>
+    </Badge>
+    <Badge v-for="chip in chips" :key="chip.id" theme="gray" variant="subtle">
       {{ chip.label }}
-      <button class="hover:bg-gray-200 rounded-full p-0.5" @click="emit('remove', chip.id)"><X :size="10" /></button>
-    </span>
-    <button
-      v-if="chips.length"
-      class="text-xs text-gray-500 hover:text-gray-800 underline ml-1"
-      @click="emit('clear-all')"
-    >
-      Clear all
-    </button>
+      <template #suffix>
+        <Button variant="ghost" size="sm" icon="lucide-x" class="!h-4 !w-4" :aria-label="`Remove ${chip.label}`" @click="emit('remove', chip.id)" />
+      </template>
+    </Badge>
+    <Button v-if="chips.length" variant="ghost" size="sm" label="Clear all" @click="emit('clear-all')" />
   </div>
 </template>

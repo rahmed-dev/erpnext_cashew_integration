@@ -1,6 +1,7 @@
 <script setup>
+import { FormLabel } from 'frappe-ui';
 import { computed } from 'vue';
-import { Link } from 'frappe-ui/frappe';
+import LinkField from '@/components/shared/LinkField.vue';
 
 const props = defineProps({
   company: { type: [String, null], default: null },
@@ -15,15 +16,15 @@ const value = computed({
 </script>
 
 <template>
-  <section class="rounded-lg border border-gray-200 bg-white p-5">
+  <section class="rounded-6 border border-gray-200 bg-white p-5">
     <header class="mb-4">
       <h2 class="text-base font-semibold text-gray-900">Defaults</h2>
       <p class="text-sm text-gray-500 mt-1">Pre-selected values for new imports.</p>
     </header>
 
     <div>
-      <label class="text-sm font-medium text-gray-700 block mb-1">Default Company</label>
-      <Link
+      <FormLabel label="Default Company" class="mb-1" />
+      <LinkField
         v-model="value"
         doctype="Company"
         placeholder="Select a Company"

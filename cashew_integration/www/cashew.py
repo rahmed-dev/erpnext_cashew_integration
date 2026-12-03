@@ -114,5 +114,8 @@ def get_boot():
 
 		# Socket.IO (D8). Port comes from common_site_config.json; default 9000.
 		"socketio_port": frappe.conf.socketio_port or 9000,
+		# f017: the SPA socket picks its host the way Desk does (socketio_client.js
+		# get_host): the socketio port only under `bench start`, else the same origin.
+		"dev_server": bool(frappe.local.dev_server),
 		"realtime_token": frappe.sessions.get_csrf_token(),
 	})

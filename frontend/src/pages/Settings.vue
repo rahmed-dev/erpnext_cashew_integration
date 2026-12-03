@@ -181,7 +181,7 @@ onBeforeRouteLeave(async (to, from, next) => {
 
 <template>
   <div class="px-4 md:px-6 py-6 max-w-3xl mx-auto pb-32">
-    <PageHeader title="Settings" subtitle="Cashew preferences" :border="false" />
+    <PageHeader title="Settings" subtitle="Cashew preferences" />
 
     <template v-if="state.loading">
       <SkeletonBlock class="h-24 mt-6" />

@@ -11,7 +11,7 @@ const emit = defineEmits(['select-toggle', 'row-action', 'row-click']);
 </script>
 
 <template>
-  <div v-if="rows.length === 0" class="rounded-lg border border-gray-200 bg-white px-3 py-8 text-center text-sm text-gray-500">
+  <div v-if="rows.length === 0" class="rounded-6 border border-gray-200 bg-white px-3 py-8 text-center text-sm text-gray-500">
     No rows match the current filters.
   </div>
   <div v-else class="space-y-2">

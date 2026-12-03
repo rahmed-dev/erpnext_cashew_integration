@@ -4,8 +4,8 @@ import StatusFilter from './StatusFilter.vue';
 import PeriodFilter from './PeriodFilter.vue';
 import CompanyFilter from './CompanyFilter.vue';
 import { useIsMobile } from '@/state/useIsMobile';
-import { Input, Button, Dialog } from 'frappe-ui';
-import { Search, Filter as FilterIcon, X } from 'lucide-vue-next';
+import { BottomSheet, Button, FormLabel, TextInput } from 'frappe-ui';
+import { Search } from 'lucide-vue-next';
 
 const props = defineProps({ filters: { type: Object, required: true } });
 const emit = defineEmits(['update:filters', 'clear']);
@@ -18,8 +18,7 @@ function patch(partial) {
   emit('update:filters', { ...props.filters, ...partial });
 }
 function setStatus(v) { patch({ status: v }); }
-function setPeriod(v) { patch({ period: v }); }
-function setPeriodRange(v) { patch({ period_range: v }); }
+function setPeriodChange(v) { patch({ period: v.period, period_range: v.period_range }); }
 function setCompany(v) { patch({ company: v }); }
 function setSearch(e) { patch({ search: typeof e === 'string' ? e : e.target.value }); }
 
@@ -36,14 +35,14 @@ function hasAny() {
 <template>
   <div class="flex flex-wrap items-center gap-2 mb-4">
     <!-- Desktop search input -->
-    <div class="relative flex-1 min-w-[180px] max-w-md hidden md:block">
-      <Search :size="14" class="absolute left-2.5 top-2.5 text-gray-400" />
-      <Input
+    <div class="flex-1 min-w-[180px] max-w-md hidden md:block">
+      <TextInput
         :modelValue="filters.search"
         placeholder="Search by run name…"
-        class="pl-8"
         @update:modelValue="(v) => setSearch(v)"
-      />
+      >
+        <template #prefix><Search :size="14" class="text-gray-400" /></template>
+      </TextInput>
     </div>
 
     <!-- Desktop filter chips -->
@@ -52,77 +51,58 @@ function hasAny() {
       <PeriodFilter
         :modelValue="filters.period"
         :range="filters.period_range"
-        @update:modelValue="setPeriod"
-        @update:range="setPeriodRange"
+        @change="setPeriodChange"
       />
       <CompanyFilter
         :modelValue="filters.company"
         @update:modelValue="setCompany"
         @visible="(v) => (companyVisible = v)"
       />
-      <button
-        v-if="hasAny()"
-        type="button"
-        class="text-xs text-gray-500 hover:text-cs-accent-700 inline-flex items-center gap-1"
-        @click="$emit('clear')"
-      >
-        <X :size="12" /> Clear filters
-      </button>
+      <Button v-if="hasAny()" variant="ghost" icon-left="lucide-x" label="Clear filters" @click="$emit('clear')" />
     </div>
 
     <!-- Mobile compact: search + Filters button -->
     <div class="flex md:hidden w-full items-center gap-2">
-      <div class="relative flex-1">
-        <Search :size="14" class="absolute left-2.5 top-2.5 text-gray-400" />
-        <Input
+      <div class="flex-1">
+        <TextInput
           :modelValue="filters.search"
           placeholder="Search…"
-          class="pl-8"
           @update:modelValue="(v) => setSearch(v)"
-        />
+        >
+          <template #prefix><Search :size="14" class="text-gray-400" /></template>
+        </TextInput>
       </div>
-      <Button variant="outline" @click="sheetOpen = true">
-        <template #prefix><FilterIcon :size="14" /></template>
-        Filters
-      </Button>
+      <Button variant="outline" icon-left="lucide-filter" label="Filters" @click="sheetOpen = true" />
     </div>
 
-    <!-- Mobile bottom-sheet style dialog -->
-    <Dialog v-model="sheetOpen">
-      <template #body>
-        <div class="p-5 space-y-3">
-          <h3 class="text-base font-semibold">Filters</h3>
-          <div class="space-y-2">
-            <div>
-              <p class="text-[11px] uppercase tracking-wider text-gray-500 mb-1">Status</p>
-              <StatusFilter :modelValue="filters.status" @update:modelValue="setStatus" />
-            </div>
-            <div>
-              <p class="text-[11px] uppercase tracking-wider text-gray-500 mb-1">Period</p>
-              <PeriodFilter
-                :modelValue="filters.period"
-                :range="filters.period_range"
-                @update:modelValue="setPeriod"
-                @update:range="setPeriodRange"
-              />
-            </div>
-            <div v-if="companyVisible">
-              <p class="text-[11px] uppercase tracking-wider text-gray-500 mb-1">Company</p>
-              <CompanyFilter
-                :modelValue="filters.company"
-                @update:modelValue="setCompany"
-                @visible="(v) => (companyVisible = v)"
-              />
-            </div>
-          </div>
-          <div class="flex justify-between items-center pt-3 border-t border-gray-100">
-            <button class="text-xs text-gray-500 hover:underline" @click="$emit('clear')">
-              Clear all
-            </button>
-            <Button variant="solid" theme="accent" @click="sheetOpen = false">Done</Button>
-          </div>
+    <!-- Mobile filter sheet -->
+    <BottomSheet v-model:open="sheetOpen" title="Filters">
+      <div class="space-y-3 px-4 pb-4">
+        <div class="space-y-1">
+          <FormLabel label="Status" />
+          <StatusFilter :modelValue="filters.status" @update:modelValue="setStatus" />
         </div>
-      </template>
-    </Dialog>
+        <div class="space-y-1">
+          <FormLabel label="Period" />
+          <PeriodFilter
+            :modelValue="filters.period"
+            :range="filters.period_range"
+            @change="setPeriodChange"
+          />
+        </div>
+        <div v-if="companyVisible" class="space-y-1">
+          <FormLabel label="Company" />
+          <CompanyFilter
+            :modelValue="filters.company"
+            @update:modelValue="setCompany"
+            @visible="(v) => (companyVisible = v)"
+          />
+        </div>
+        <div class="flex items-center justify-between border-t pt-3">
+          <Button variant="ghost" label="Clear all" @click="$emit('clear')" />
+          <Button variant="solid" label="Done" @click="sheetOpen = false" />
+        </div>
+      </div>
+    </BottomSheet>
   </div>
 </template>

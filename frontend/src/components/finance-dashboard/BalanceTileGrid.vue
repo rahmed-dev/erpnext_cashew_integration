@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import {
-  Wallet, ArrowDownToLine, ArrowUpFromLine, TrendingUp,
+  Landmark, Wallet, ArrowDownToLine, ArrowUpFromLine, TrendingUp,
   Receipt, FileText, FileInput,
 } from 'lucide-vue-next';
 import BalanceTile from './BalanceTile.vue';
@@ -22,6 +22,8 @@ const props = defineProps({
   // null when the user cannot read that doctype. A null HIDES its tile — a
   // permission gap must not render as a zero.
   invoices: { type: [Object, null], default: null },
+  // f017: the net worth block of the series (GL Entry, assets less liabilities).
+  netWorth: { type: [Object, null], default: null },
 });
 defineEmits(['tile-click']);
 
@@ -76,7 +78,18 @@ const kpiTiles = computed(() => {
        At xl the whole strip is ONE row: the tiles are narrow enough now that
        seven fit, and one row of tiles above the charts is the shape this
        section was always meant to have. Below that they wrap. -->
-  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2">
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-8 gap-2">
+    <!-- f017 (Riz, manual test): net worth first, as its own number. The delta
+         compares the closing figure with the opening one of the period. -->
+    <BalanceTile
+      tile-id="net_worth"
+      label="Net Worth"
+      :icon="Landmark"
+      :amount="netWorth?.closing"
+      :prior="netWorth?.opening"
+      :currency="currency"
+      :loading="!data"
+    />
     <BalanceTile
       v-for="t in BALANCE_TILES"
       :key="t.id"

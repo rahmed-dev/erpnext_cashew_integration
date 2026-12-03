@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, nextTick } from 'vue';
-import { Spinner, frappeRequest, toast } from 'frappe-ui';
+import { Select, Spinner, frappeRequest, toast } from 'frappe-ui';
 import LinkField from '@/components/shared/LinkField.vue';
 
 const props = defineProps({
@@ -14,6 +14,13 @@ const editing = ref(false);
 const saving = ref(false);
 const typeRef = ref(null);
 const local = reactive({ party_type: '', party: '' });
+// frappe-ui Select (reka) has no empty-string value, so 'none' stands for no party.
+const PARTY_TYPE_OPTIONS = [
+  { label: 'None', value: 'none' },
+  { label: 'Customer', value: 'Customer' },
+  { label: 'Supplier', value: 'Supplier' },
+];
+
 
 function activate() {
   if (!props.editable || saving.value) return;
@@ -59,18 +66,15 @@ async function save() {
     <span v-else-if="row.requires_party" class="text-xs text-red-700">Set party</span>
     <span v-else class="text-gray-400">—</span>
   </div>
-  <div v-else class="flex items-center gap-1">
-    <select
+  <div v-else class="flex items-center gap-1" @keydown.esc.prevent="cancel">
+    <Select
       ref="typeRef"
-      v-model="local.party_type"
-      class="text-xs border border-gray-300 rounded px-1 py-0.5 bg-white"
-      @keydown.enter.prevent="save"
-      @keydown.esc.prevent="cancel"
-    >
-      <option value="">None</option>
-      <option value="Customer">Customer</option>
-      <option value="Supplier">Supplier</option>
-    </select>
+      size="sm"
+      class="w-28 shrink-0"
+      :options="PARTY_TYPE_OPTIONS"
+      :modelValue="local.party_type || 'none'"
+      @update:modelValue="(v) => (local.party_type = v === 'none' ? '' : v || '')"
+    />
     <LinkField
       v-if="local.party_type"
       :modelValue="local.party"

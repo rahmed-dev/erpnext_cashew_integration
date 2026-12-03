@@ -1,39 +1,37 @@
 <script setup>
+// f017 c005 — the frappe-ui app frame: DesktopShell + Sidebar on desktop,
+// MobileShell + MobileNav on a phone. frappe-ui has no single responsive
+// shell, so the frame switches on the shared md breakpoint.
 import { onErrorCaptured } from 'vue';
-import { toast } from 'frappe-ui';
+import { toast, FrappeUIProvider, DesktopShell, MobileShell } from 'frappe-ui';
 import Sidebar from '@/components/Shell/Sidebar.vue';
-import MobileTopBar from '@/components/Shell/MobileTopBar.vue';
 import MobileBottomNav from '@/components/Shell/MobileBottomNav.vue';
+import { useIsMobile } from '@/state/useIsMobile';
+
+const isMobile = useIsMobile();
 
 onErrorCaptured((err, instance, info) => {
   // eslint-disable-next-line no-console
   console.error('[cashew] component error:', err, info, instance);
-  toast.error(err?.message || String(err), { title: 'Something broke on this page' });
+  toast.error('Something broke on this page', { description: err?.message || String(err) });
   return false;
 });
 </script>
 
 <template>
-  <div class="cashew-app h-screen flex overflow-hidden bg-gray-50 text-gray-900">
-    <Sidebar class="hidden md:flex h-screen" />
+  <FrappeUIProvider>
+    <MobileShell v-if="isMobile" class="cashew-app text-ink-gray-9">
+      <RouterView />
+      <template #nav>
+        <MobileBottomNav />
+      </template>
+    </MobileShell>
 
-    <div class="flex-1 flex flex-col min-w-0 h-screen">
-      <MobileTopBar class="md:hidden shrink-0" />
-
-      <main class="cashew-main flex-1 min-w-0 overflow-y-auto">
-        <RouterView v-slot="{ Component }">
-          <component :is="Component" />
-        </RouterView>
-      </main>
-    </div>
-
-    <MobileBottomNav class="md:hidden" />
-  </div>
+    <DesktopShell v-else class="cashew-app h-screen bg-surface-base text-ink-gray-9">
+      <template #sidebar>
+        <Sidebar />
+      </template>
+      <RouterView />
+    </DesktopShell>
+  </FrappeUIProvider>
 </template>
-
-<style>
-.cashew-main { padding-bottom: env(safe-area-inset-bottom); }
-@media (max-width: 767px) {
-  .cashew-main { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
-}
-</style>

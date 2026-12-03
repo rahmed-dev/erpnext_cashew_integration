@@ -6,11 +6,11 @@ import ImportCard from './ImportCard.vue';
 defineProps({
   runs: { type: Array, default: () => [] },
 });
-const emit = defineEmits(['open', 'new-import']);
+const emit = defineEmits(['new-import']);
 </script>
 
 <template>
-  <div class="rounded-lg border border-gray-200 bg-white p-4">
+  <div class="rounded-6 border border-gray-200 bg-white p-4">
     <header class="flex items-center justify-between mb-3">
       <div>
         <h3 class="text-sm font-semibold text-gray-900">Recent imports</h3>
@@ -29,7 +29,6 @@ const emit = defineEmits(['open', 'new-import']);
         v-for="run in runs"
         :key="run.name"
         :run="run"
-        @click="emit('open', run)"
       />
     </div>
   </div>

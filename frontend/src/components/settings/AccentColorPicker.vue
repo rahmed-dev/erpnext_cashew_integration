@@ -1,4 +1,5 @@
 <script setup>
+import { Button } from 'frappe-ui';
 import { Check } from 'lucide-vue-next';
 
 const PRESETS = [
@@ -23,21 +24,21 @@ function pick(p) {
 
 <template>
   <div role="radiogroup" aria-label="Accent color" class="flex flex-wrap gap-3">
-    <button
+    <Button
       v-for="p in PRESETS"
       :key="p.id"
-      type="button"
+      variant="ghost"
+      class="!h-11 !w-11 !p-1"
       role="radio"
       :aria-checked="modelValue === p.id"
       :disabled="disabled"
-      class="focus:outline-none"
       :title="p.id"
       :aria-label="p.id"
       @click="pick(p)"
     >
       <span
         :class="[
-          'w-9 h-9 rounded-md relative flex items-center justify-center',
+          'w-9 h-9 rounded-5 relative flex items-center justify-center',
           modelValue === p.id ? 'ring-2 ring-offset-2 ring-[var(--cs-accent)]' : 'ring-1 ring-gray-200 hover:ring-2 hover:ring-gray-300',
           disabled && 'opacity-50 cursor-not-allowed',
         ]"
@@ -47,6 +48,6 @@ function pick(p) {
       >
         <Check v-if="modelValue === p.id" :size="14" class="text-white drop-shadow" />
       </span>
-    </button>
+    </Button>
   </div>
 </template>

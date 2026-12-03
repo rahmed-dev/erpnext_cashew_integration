@@ -17,22 +17,15 @@
 // colour, so "nothing happened" is visually distinct from "a little happened".
 // A day whose refunds outweigh its spending is uncolourable on a scale that
 // starts at zero, so it is left empty too and counted in words underneath.
+// f017 c007 — drawn by the frappe-ui CalendarHeatmapChart.
 import { computed } from 'vue';
-import CsChart from '@/components/shared/CsChart.vue';
+import { ChartCard, CalendarHeatmapChart } from 'frappe-ui/charts';
 import AmountDisplay from '@/components/shared/AmountDisplay.vue';
-import {
-  CHROME, accent, alpha,
-  moneyFormatters, tooltipRow, tooltipTitle,
-} from '@/charts/theme';
+import { moneyFormat } from '@/charts/format';
 
 const props = defineProps({
-  // `dashboard_summary.daily_spend` — [{ date, amount }], dense.
   days: { type: Array, default: () => [] },
   currency: { type: String, default: 'PKR' },
-  // Only to say so when the dashboard is drawn at a wider width. This chart does
-  // NOT follow the granularity control — a calendar with a cell per month is not
-  // a calendar — and a reader who has just set the dashboard to Monthly needs
-  // that stated rather than left to look like the control was ignored.
   series: { type: [Object, null], default: null },
 });
 
@@ -40,29 +33,7 @@ const dashboardIsDaily = computed(
   () => !props.series || props.series.granularity === 'daily',
 );
 
-const CELL = 14;
-/** Column of day-of-week labels plus the month labels above each calendar. */
-const CALENDAR_TOP = 22;
-const CALENDAR_BLOCK = CELL * 7 + 48;
-
 const rows = computed(() => (props.days || []).filter((d) => d && d.date));
-
-/** One calendar per year in view, each clipped to the period it actually covers. */
-const years = computed(() => {
-  const grouped = new Map();
-  for (const row of rows.value) {
-    const year = String(row.date).slice(0, 4);
-    if (!grouped.has(year)) grouped.set(year, []);
-    grouped.get(year).push(row);
-  }
-  return [...grouped.entries()]
-    .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-    .map(([year, list]) => ({
-      year,
-      range: [list[0].date, list[list.length - 1].date],
-      list,
-    }));
-});
 
 const spendDays = computed(() =>
   rows.value.map((d) => d.amount || 0).filter((v) => v > 0.005),
@@ -89,102 +60,43 @@ const refundTotal = computed(() =>
   refunds.value.reduce((sum, d) => sum + Math.abs(d.amount || 0), 0),
 );
 
-const chartHeight = computed(() => CALENDAR_TOP + years.value.length * CALENDAR_BLOCK + 30);
-
-const option = computed(() => {
-  const { money, compact } = moneyFormatters(props.currency);
-  const shades = accent();
-
-  return {
-    tooltip: {
-      trigger: 'item',
-      formatter: (p) => {
-        const [key, value] = p.value || [];
-        const amount = Number(value) || 0;
-        const label = new Date(`${key}T00:00:00`).toLocaleDateString(undefined, {
-          weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
-        });
-        return tooltipTitle(label) + tooltipRow(dot(shades.base), 'Spent', money(amount));
-      },
-    },
-    visualMap: {
-      type: 'continuous',
-      min: 0,
-      max: cap.value,
-      calculable: false,
-      orient: 'horizontal',
-      left: 'center',
-      bottom: 0,
-      itemWidth: 10,
-      itemHeight: 90,
-      textStyle: { color: CHROME.axis, fontSize: 10 },
-      text: [`${compact(cap.value)}+`, '0'],
-      inRange: {
-        // Single-series chart: the accent governs, per Decision 4. Built with
-        // alpha() — zrender cannot parse a CSS color-mix() and would render the
-        // whole grid black without warning.
-        color: [alpha(shades.base, 0.1), shades.base, shades.dark],
-      },
-    },
-    calendar: years.value.map((y, i) => ({
-      top: CALENDAR_TOP + i * CALENDAR_BLOCK,
-      left: 34,
-      right: 12,
-      // Width is 'auto' (c011): on a phone a fixed 14px cell across six months
-      // runs off the canvas and the last weeks simply vanish. A non-square cell
-      // is a cosmetic loss; a missing week is a factual one, so the grid gives
-      // up squareness to keep every day on screen. Height stays fixed so the
-      // seven-row week never collapses.
-      cellSize: ['auto', CELL],
-      range: y.range,
-      splitLine: { show: false },
-      itemStyle: { color: CHROME.surface, borderColor: CHROME.grid, borderWidth: 1 },
-      yearLabel: { show: years.value.length > 1, color: CHROME.textFaint, fontSize: 11 },
-      monthLabel: { color: CHROME.axis, fontSize: 10 },
-      dayLabel: { color: CHROME.axis, fontSize: 10, firstDay: 1 },
-    })),
-    series: years.value.map((y, i) => ({
-      type: 'heatmap',
-      coordinateSystem: 'calendar',
-      calendarIndex: i,
-      // '-' is ECharts' no-data marker: the cell keeps the empty background
-      // instead of taking the lightest colour of the ramp.
-      data: y.list.map((d) =>
-        (d.amount || 0) > 0.005 ? [d.date, d.amount] : [d.date, '-'],
-      ),
-    })),
-  };
-});
-
-function dot(color) {
-  return `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px"></span>`;
-}
+// Only spending days carry a value; a refund day draws uncoloured, since the
+// scale starts at zero.
+const cells = computed(() => (hasData.value
+  ? rows.value.filter((d) => (d.amount || 0) > 0.005).map((d) => ({ date: d.date, spent: d.amount }))
+  : []));
+const start = computed(() => rows.value[0]?.date);
+const end = computed(() => rows.value[rows.value.length - 1]?.date);
+const subtitle = computed(() => (dashboardIsDaily.value
+  ? 'One cell per day, darker means more spent'
+  : 'One cell per day, darker means more spent — always daily, whatever width the rest of the dashboard is set to'));
 </script>
 
 <template>
-  <div class="rounded-lg border border-gray-200 bg-white p-4">
-    <header class="mb-3 flex items-start justify-between gap-4">
-      <div>
-        <h3 class="text-sm font-semibold text-gray-900">Spending calendar</h3>
-        <p class="text-xs text-gray-500">
-          One cell per day, darker means more spent<template v-if="!dashboardIsDaily"> — always
-          daily, whatever width the rest of the dashboard is set to</template>
-        </p>
-      </div>
-      <div v-if="hasData" class="text-right shrink-0 text-xs text-gray-500">
-        {{ spendDays.length }} days with spending
-      </div>
-    </header>
+  <div>
+    <ChartCard class="h-80">
+      <CalendarHeatmapChart
+        title="Spending calendar"
+        :subtitle="subtitle"
+        :data="cells"
+        date="date"
+        value="spent"
+        :start="start"
+        :end="end"
+        week-start="monday"
+        :min="0"
+        :max="cap"
+        :format="moneyFormat(currency)"
+        :palette="['var(--cs-accent-50)', 'var(--cs-accent)', 'var(--cs-accent-700)']"
+      >
+        <template v-if="hasData" #actions>
+          <span class="text-xs text-ink-gray-5">{{ spendDays.length }} days with spending</span>
+        </template>
+        <template #empty>No expense was posted on any day in this period.</template>
+      </CalendarHeatmapChart>
+    </ChartCard>
 
-    <CsChart
-      :option="option"
-      :has-data="hasData"
-      :height="chartHeight"
-      aria-label="Daily spending density across the period"
-      empty-text="No expense was posted on any day in this period."
-    />
-
-    <p v-if="hasData" class="mt-2 text-[11px] leading-snug text-gray-500">
+    <p v-if="hasData" class="mt-2 text-xs leading-snug text-ink-gray-5">
       The colour scale stops near the 94th percentile so ordinary days stay
       readable.
       <template v-if="cappedCount">

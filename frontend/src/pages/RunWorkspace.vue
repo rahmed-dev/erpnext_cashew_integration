@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watch } from 'vue';
+import { computed, watch, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import RunHeader from '@/components/run-workspace/RunHeader.vue';
@@ -24,6 +24,27 @@ watch(runName, () => { reload(); }, { immediate: true });
 useRunRealtime(runName, { patchDoc, patchRow });
 
 const status = computed(() => doc.value?.status || (runName.value ? null : 'Draft'));
+
+// f017: a safety net under the realtime events. While the worker owns the run,
+// re-read it every 5 s, so a lost socket event cannot leave "Working..." on
+// screen after the import or the revert ends (Riz, 2026-12-03 manual test).
+const BUSY = ['Queued', 'Processing', 'Reverting'];
+const BUSY_POLL_MS = 5000;
+let busyTimer = null;
+function stopBusyPoll() {
+  if (busyTimer) clearInterval(busyTimer);
+  busyTimer = null;
+}
+watch(status, (s, before) => {
+  if (BUSY.includes(s)) {
+    if (!busyTimer) busyTimer = setInterval(() => reload({ silent: true }), BUSY_POLL_MS);
+  } else {
+    stopBusyPoll();
+    // The run left a busy status: load the final rows and counters once.
+    if (BUSY.includes(before)) reload({ silent: true });
+  }
+}, { immediate: true });
+onBeforeUnmount(stopBusyPoll);
 
 const sectionComponent = computed(() => {
   if (!runName.value || status.value === 'Draft') return UploadSection;

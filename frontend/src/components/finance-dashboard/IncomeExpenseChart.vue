@@ -1,56 +1,47 @@
 <script setup>
-// f012 c004 — Income vs Expense trend.
-//
-// This component started life as the ApexCharts donut, was ported to ECharts in
-// c001, and c004 collapses that port into the trend chart: two totals in a ring
-// said nothing the KPI tiles (c003) do not now say better, while the shape of
-// the period — which months earned, which months bled — was invisible.
-//
-// Income is drawn above the axis, expense below, on one stack so they meet at
-// zero, with net as a line. Reading it is then a single question: is the line
-// above the axis.
-//
-// It deliberately shows NO period total in its header. `series.totals` NETS
-// reversing postings inside a bucket where the `income_total` / `expense_total`
-// scalars behind the KPI tiles clamp each GL row at zero, so the two can differ
-// legitimately. Putting one of them next to the other on the same screen would
-// present a reconciliation problem as a contradiction. The footnote below names
-// the difference instead, when there is one.
+// f012 c003, f017 c007 — income and expense per bucket with the net as a line,
+// on frappe-ui/charts. Expense draws below the axis (negated), so one stack
+// shows both flows; the net line is `seriesConfig.net.type = 'line'`.
 import { computed } from 'vue';
-import CsChart from '@/components/shared/CsChart.vue';
+import { ChartCard, BarChart } from 'frappe-ui/charts';
 import AmountDisplay from '@/components/shared/AmountDisplay.vue';
-import {
-  SEMANTIC, CHROME, alpha, alphaToken, accent,
-  moneyAxis, categoryAxis, moneyFormatters, tooltipRow, tooltipTitle,
-} from '@/charts/theme';
-import {
-  granularityAdjective, bucketAxisLabel, bucketTooltipLabel,
-} from '@/utils/granularity';
+import { moneyFormat, compactFormat, SERIES_COLOR } from '@/charts/format';
+import { granularityAdjective, bucketAxisLabel, bucketTooltipLabel } from '@/utils/granularity';
 
 const props = defineProps({
-  // `dashboard_summary.series` — {granularity, buckets, income[], expense[], totals}
   series: { type: [Object, null], default: null },
-  // The scalars behind the KPI tiles, for the reconciliation footnote only.
   income: { type: [Number, null], default: 0 },
   expense: { type: [Number, null], default: 0 },
   currency: { type: String, default: 'PKR' },
 });
 
 const buckets = computed(() => props.series?.buckets || []);
-const incomeValues = computed(() => props.series?.income || []);
-const expenseValues = computed(() => props.series?.expense || []);
-// One width for the whole dashboard, chosen by the granularity control and
-// resolved server-side. See `@/utils/granularity`.
 const grain = computed(() => granularityAdjective(props.series));
 
-const hasData = computed(() =>
-  buckets.value.length > 0 &&
-  [...incomeValues.value, ...expenseValues.value].some((v) => Math.abs(v || 0) > 0.005),
-);
+const hasData = computed(() => buckets.value.some((_b, i) => (
+  Math.abs(props.series?.income?.[i] || 0) > 0.005 || Math.abs(props.series?.expense?.[i] || 0) > 0.005
+)));
 
-const netValues = computed(() =>
-  buckets.value.map((_b, i) => (incomeValues.value[i] || 0) - (expenseValues.value[i] || 0)),
-);
+// One row per bucket. `key` is the x column; the tooltip prints the wide label.
+const rows = computed(() => (hasData.value ? buckets.value.map((b, i) => {
+  const inc = props.series?.income?.[i] || 0;
+  const exp = props.series?.expense?.[i] || 0;
+  return { key: b.key, income: inc, expense: -exp, net: inc - exp };
+}) : []));
+
+const byKey = computed(() => new Map(buckets.value.map((b) => [b.key, b])));
+
+const money = computed(() => moneyFormat(props.currency));
+const seriesConfig = computed(() => ({
+  income: { label: 'Income', color: SERIES_COLOR.income, stackName: 'flow', format: money.value },
+  expense: { label: 'Expense', color: SERIES_COLOR.expense, stackName: 'flow', format: (v) => money.value(Math.abs(v)) },
+  net: { label: 'Net', color: SERIES_COLOR.accent, type: 'line', format: money.value },
+}));
+const xAxis = computed(() => ({
+  format: (key) => bucketTooltipLabel(byKey.value.get(key), props.series),
+  echartOptions: { axisLabel: { formatter: (key) => bucketAxisLabel(byKey.value.get(key), props.series), hideOverlap: true } },
+}));
+const yAxis = computed(() => ({ format: compactFormat(props.currency, { unsigned: true }) }));
 
 const chartedIncome = computed(() => props.series?.totals?.income ?? 0);
 const chartedExpense = computed(() => props.series?.totals?.expense ?? 0);
@@ -72,127 +63,35 @@ const reconciliation = computed(() => {
   return diffs;
 });
 
-function axisLabel(bucket) {
-  return bucketAxisLabel(bucket, props.series);
-}
-
-const option = computed(() => {
-  const { money, compact } = moneyFormatters(props.currency);
-  const rows = buckets.value;
-
-  return {
-    grid: { top: 16, right: 12, bottom: 24, left: 8, containLabel: true },
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'shadow', shadowStyle: { color: alphaToken('--cs-accent', 0.07) } },
-      formatter: (params) => {
-        if (!params?.length) return '';
-        const i = params[0].dataIndex;
-        const b = rows[i] || {};
-        const inc = incomeValues.value[i] || 0;
-        const exp = expenseValues.value[i] || 0;
-        return (
-          tooltipTitle(bucketTooltipLabel(b, props.series)) +
-          tooltipRow(dot(SEMANTIC.income), 'Income', money(inc)) +
-          tooltipRow(dot(SEMANTIC.expense), 'Expense', money(exp)) +
-          `<div style="height:1px;background:${CHROME.border};margin:6px 0"></div>` +
-          tooltipRow(dot(accent().base), 'Net', money(inc - exp))
-        );
-      },
-    },
-    legend: {
-      show: true,
-      bottom: 0,
-      itemWidth: 8,
-      itemHeight: 8,
-      icon: 'circle',
-      textStyle: { color: CHROME.textMuted, fontSize: 11 },
-      data: ['Income', 'Expense', 'Net'],
-    },
-    xAxis: categoryAxis(rows.map(axisLabel), {
-      axisLabel: {
-        color: CHROME.axis,
-        fontSize: 10,
-        // A daily period can run to 92 buckets; let ECharts thin the labels
-        // rather than rotating them into an unreadable comb.
-        hideOverlap: true,
-      },
-    }),
-    // Expense is plotted below the axis, so the axis formatter must not show a
-    // minus on it — the colour and the side already say which is which.
-    yAxis: moneyAxis(props.currency, {
-      axisLabel: {
-        color: CHROME.axis,
-        fontSize: 10,
-        formatter: (v) => compact(Math.abs(v)),
-      },
-    }),
-    series: [
-      {
-        name: 'Income',
-        type: 'bar',
-        stack: 'flow',
-        barMaxWidth: 28,
-        itemStyle: { color: SEMANTIC.income, borderRadius: [3, 3, 0, 0] },
-        data: incomeValues.value.map((v) => v || 0),
-      },
-      {
-        name: 'Expense',
-        type: 'bar',
-        stack: 'flow',
-        barMaxWidth: 28,
-        itemStyle: { color: SEMANTIC.expense, borderRadius: [0, 0, 3, 3] },
-        // Negated for placement only; every label and tooltip reports the
-        // positive figure the ledger actually holds.
-        data: expenseValues.value.map((v) => -(v || 0)),
-      },
-      {
-        name: 'Net',
-        type: 'line',
-        smooth: false,
-        symbol: 'circle',
-        symbolSize: rows.length > 40 ? 0 : 5,
-        lineStyle: { width: 2, color: accent().base },
-        itemStyle: { color: accent().base },
-        areaStyle: { color: alpha(accent().base, 0.06) },
-        z: 3,
-        data: netValues.value,
-      },
-    ],
-  };
-});
-
-function dot(color) {
-  return `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px"></span>`;
-}
 </script>
 
 <template>
-  <div class="rounded-lg border border-gray-200 bg-white p-4">
-    <header class="mb-3">
-      <h3 class="text-sm font-semibold text-gray-900">Income vs Expense</h3>
-      <p class="text-xs text-gray-500">
-        {{ grain }} — expense below the axis, net as the line
-      </p>
-    </header>
-
-    <CsChart
-      :option="option"
-      :has-data="hasData"
-      :height="260"
-      aria-label="Income and expense per period with net line"
-      empty-text="No income or expense posted this period."
-    />
+  <div>
+    <ChartCard class="h-80">
+      <BarChart
+        title="Income vs Expense"
+        :subtitle="`${grain} — expense below the axis, net as the line`"
+        :data="rows"
+        x="key"
+        :y="['income', 'expense', 'net']"
+        :series-config="seriesConfig"
+        :x-axis="xAxis"
+        :y-axis="yAxis"
+        stacked
+      >
+        <template #empty>No income or expense posted this period.</template>
+      </BarChart>
+    </ChartCard>
 
     <p
       v-for="d in reconciliation"
       :key="d.label"
-      class="mt-2 text-[11px] leading-snug text-gray-500"
+      class="mt-2 text-xs leading-snug text-ink-gray-5"
     >
       Charted {{ d.label }}
-      <AmountDisplay :amount="d.charted" :currency="currency" class="text-gray-700" />
+      <AmountDisplay :amount="d.charted" :currency="currency" class="text-ink-gray-7" />
       against
-      <AmountDisplay :amount="d.booked" :currency="currency" class="text-gray-700" />
+      <AmountDisplay :amount="d.booked" :currency="currency" class="text-ink-gray-7" />
       booked — the bars net reversing postings within a period, the tile above counts
       each posting as it stands.
     </p>
