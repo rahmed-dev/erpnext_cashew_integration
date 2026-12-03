@@ -70,19 +70,42 @@ Riz, as the operator who reviews and posts each import run in the Cashew SPA
   loan settlement from a loan repayment row. (Riz.)
 - **Matching: manual pick only.** No auto-match in this feature. (Riz.)
 - The picker lists open documents for the row's party (outstanding > 0, same company).
-- f002 Automated Sync stays in the backlog; the current SQL import is enough. (Riz.)
+- **Splits: yes.** One row can pay part of one document, or two or more documents.
+  (Riz, 2026-12-03: "there can be cases".)
+- **Allocations: a child table on Cashew Import Row** (reference_type, reference_name,
+  allocated_amount). This needs **f015** first, which makes Cashew Import Row a standalone
+  DocType (Frappe has no nested child tables). Riz first chose a standalone allocation
+  DocType (B2), then agreed to the child table once f015 was decided. (Riz.)
+- **Excess: advance.** When the row amount exceeds the total allocated, the rest posts to
+  Debtors/Creditors for the same party with no reference (an unallocated advance, to
+  match later in Payment Reconciliation). (Riz.)
+- **Currency: cross-currency in scope.** Riz's invoices do go cross-currency. The JE line
+  posts in the party account currency with an exchange rate; the gain or loss goes to the
+  exchange gain/loss account. Reuse the f013 rate lookup. This is the largest cost of the
+  feature. (Riz.)
+- f002 Automated Sync is **cancelled** (Riz, 2026-12-03); the current SQL import is enough.
+
+JE shape for a split with an advance (same currency example):
+
+```
+Dr  Bank                              550
+    Cr  Debtors (DIDO) ref SINV-001   300
+    Cr  Debtors (DIDO) ref SINV-002   200
+    Cr  Debtors (DIDO) no ref          50   <-- advance
+```
 
 ## Open
 
-1. **Partial payments.** Can one row pay part of an invoice (row amount < outstanding)?
-   Can one row pay two or more invoices (split)? The backlog note defers splits; not
-   confirmed with Riz.
-2. **Row amount > outstanding.** Block, or post the excess to the party as an advance?
-3. **Currency.** Invoice currency different from the wallet currency — the backlog note
-   defers cross-currency; not confirmed with Riz.
+1. ~~**Partial payments / splits.**~~ Resolved: splits allowed, child table on the row.
+2. ~~**Row amount > outstanding.**~~ Resolved: excess posts as an advance.
+3. ~~**Currency.**~~ Resolved: cross-currency in scope. Still to settle in the plan: the
+   rate source (f013 `_lookup_erp_rate` searches backwards only), and an allocation whose
+   document currency differs from another allocation on the same row.
 4. ~~**f006 first.**~~ Resolved 2026-12-03: f006 closed as done, unreviewed. The f006
    party and loan code is unreviewed; the f008 build must not assume it is correct.
 5. **Out of this feature, raised in the same session:** a bug-fix batch (Riz to list the
    bugs) and an SPA UI/UX improvement pass (Riz to list pain points). Plan each one as
    its own feature.
 6. ~~**`.fb/` layout.**~~ Resolved 2026-12-03: `.fb/` migrated to layout 5.
+7. **Build order.** f015 (Import Row as standalone DocType) must be built and on live
+   before f008 builds.
