@@ -18,7 +18,7 @@ export const COLUMN_DEFS = [
   { id: 'error_message',   header: 'Error',    field: 'validation_error_message', renderer: 'error-text', track: 'minmax(10rem,1.5fr)' },
   { id: 'posted',          header: 'Posted',   field: 'posted_docname',   renderer: 'posted-link', track: '9rem' },
   { id: 'revert',          header: 'Revert',   field: 'revert_status',    renderer: 'revert-pill', errorField: 'revert_error', track: '8rem' },
-  { id: 'kebab',           header: '',         field: '_kebab',           renderer: 'row-kebab', track: '5rem' },
+  { id: 'kebab',           header: '',         field: '_kebab',           renderer: 'row-kebab', track: 'max-content' },
 ];
 
 export const COLUMN_PRESETS = {

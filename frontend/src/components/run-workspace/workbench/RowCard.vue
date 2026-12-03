@@ -1,8 +1,9 @@
 <script setup>
-import { Button, Checkbox } from 'frappe-ui';
+import { Badge, Button, Checkbox } from 'frappe-ui';
 import StatusPill from '@/components/shared/StatusPill.vue';
 import AmountDisplay from '@/components/shared/AmountDisplay.vue';
 import RowKebabMenu from './RowKebabMenu.vue';
+import { allocationChip } from './registries/allocation';
 
 defineProps({
   row: { type: Object, required: true },
@@ -61,8 +62,20 @@ const emit = defineEmits(['select-toggle', 'row-action', 'row-click']);
 
     <p v-if="row.validation_error_message" class="text-xs text-red-700 mt-1 line-clamp-2">{{ row.validation_error_message }}</p>
 
-    <div v-if="editable && row.validation_status === 'Error'" class="mt-2">
-      <Button class="relative" variant="subtle" theme="red" size="sm" @click="emit('row-action', { action: 'fix', row })">Fix this row</Button>
+    <div
+      v-if="(editable && row.validation_status === 'Error') || allocationChip(row) || (row._allocation?.eligible && !row.posted_docname)"
+      class="mt-2 flex flex-wrap items-center gap-2"
+    >
+      <Button v-if="editable && row.validation_status === 'Error'" class="relative" variant="subtle" theme="red" size="sm" @click="emit('row-action', { action: 'fix', row })">Fix this row</Button>
+      <Button
+        v-if="row._allocation?.eligible && !row.posted_docname"
+        class="relative"
+        variant="subtle"
+        size="sm"
+        label="Allocate"
+        @click="emit('row-action', { action: 'allocate', row })"
+      />
+      <Badge v-if="allocationChip(row)" class="relative rounded-full" :theme="allocationChip(row).theme" :label="allocationChip(row).label" />
     </div>
   </article>
 </template>

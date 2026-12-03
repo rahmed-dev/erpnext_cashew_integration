@@ -1036,7 +1036,7 @@ def row_open_documents(row_name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def set_row_allocations(row_name: str, allocations) -> dict:
+def set_row_allocations(row_name: str, allocations: str | list) -> dict:
     """Replace the allocation lines of a row. An empty list clears them."""
     row, run = _load_row_and_run(row_name, "write")
     if run.status not in _ROW_EXPLORER_MUTATION_ALLOWED_STATUSES:

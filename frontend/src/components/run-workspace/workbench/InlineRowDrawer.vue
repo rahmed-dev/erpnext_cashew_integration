@@ -11,9 +11,12 @@
  *     Posting; an empty optional field is left out;
  *   - the source and record fields folded at the end, for a support check;
  *   - the JSON tab, unchanged.
+ * f008 c003: an Allocations block lists the documents the row pays (from
+ * `row_open_documents`, read when the drawer opens) and the advance (from the
+ * run summary in `row._allocation`).
  */
 import { ref, computed, watch } from 'vue';
-import { Alert, Button, TabButtons } from 'frappe-ui';
+import { Alert, Button, TabButtons, frappeRequest } from 'frappe-ui';
 import StatusPill from '@/components/shared/StatusPill.vue';
 import AmountDisplay from '@/components/shared/AmountDisplay.vue';
 
@@ -21,11 +24,29 @@ const props = defineProps({
   row: { type: [Object, null], default: null },
   editable: { type: Boolean, default: false },
 });
-const emit = defineEmits(['close', 'fix']);
+const emit = defineEmits(['close', 'fix', 'allocate']);
 
 const tab = ref('details');
 const showTechnical = ref(false);
 watch(() => props.row?.row_idx, () => { showTechnical.value = false; });
+
+const allocations = ref([]);
+const allocationsCurrency = ref('');
+watch(() => [props.row?.name, props.row?._allocation?.count], async ([name, count]) => {
+  allocations.value = [];
+  allocationsCurrency.value = '';
+  if (!name || !count) return;
+  try {
+    const view = await frappeRequest({
+      url: 'cashew_integration.api.row_open_documents',
+      method: 'GET',
+      params: { row_name: name },
+    });
+    if (props.row?.name !== name) return; // another row opened meanwhile
+    allocations.value = view.allocations || [];
+    allocationsCurrency.value = view.account_currency || '';
+  } catch (_e) { /* interceptor toasted; the block stays empty */ }
+}, { immediate: true });
 
 const deskSlug = (doctype) => (doctype || '').toLowerCase().replace(/ /g, '-');
 const deskUrl = (doctype, name) => (doctype && name ? `/app/${deskSlug(doctype)}/${encodeURIComponent(name)}` : null);
@@ -82,7 +103,6 @@ const posting = computed(() => {
     line('Expense account', r.resolved_expense_account, { link: deskUrl('Account', r.resolved_expense_account) }),
     line('Cash account', r.resolved_erp_account, { link: deskUrl('Account', r.resolved_erp_account) }),
     line('External account', r.resolved_external_account, { link: deskUrl('Account', r.resolved_external_account) }),
-    line('Allocations', r.allocations?.length ? `${r.allocations.length} line${r.allocations.length === 1 ? '' : 's'}` : null),
   ]);
 });
 
@@ -228,6 +248,39 @@ const ledgerNotice = computed(() => (props.row && LEDGER_NOTICES[props.row.rever
                   <dd :class="['min-w-0 break-words text-ink-gray-9', l.mono && 'font-mono text-xs']">
                     <a v-if="l.link" :href="l.link" target="_blank" class="text-ink-blue-link hover:underline">{{ l.value }}</a>
                     <span v-else class="whitespace-pre-line">{{ l.value }}</span>
+                  </dd>
+                </template>
+              </dl>
+            </section>
+
+            <section v-if="row._allocation?.eligible" class="rounded-6 border border-outline-gray-2 p-3">
+              <div class="mb-2 flex items-center gap-2">
+                <h3 class="text-sm font-semibold text-ink-gray-8">Allocations</h3>
+                <Button
+                  v-if="!row.posted_docname"
+                  class="ml-auto"
+                  variant="subtle"
+                  size="sm"
+                  label="Allocate"
+                  @click="emit('allocate', row)"
+                />
+              </div>
+              <p v-if="!row._allocation.count" class="text-sm text-ink-gray-5">This row pays no open document.</p>
+              <dl v-else class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-sm">
+                <template v-for="a in allocations" :key="a.reference_name">
+                  <dt class="min-w-0 truncate">
+                    <a :href="deskUrl(a.reference_type, a.reference_name)" target="_blank" class="text-ink-blue-link hover:underline">
+                      {{ a.reference_type }} {{ a.reference_name }}
+                    </a>
+                  </dt>
+                  <dd class="text-right tabular-nums text-ink-gray-9">
+                    <AmountDisplay :amount="a.allocated_amount" :currency="a.account_currency || allocationsCurrency" />
+                  </dd>
+                </template>
+                <template v-if="row._allocation.advance != null">
+                  <dt class="text-ink-gray-5">Advance (no document)</dt>
+                  <dd class="text-right tabular-nums text-ink-gray-9">
+                    <AmountDisplay :amount="row._allocation.advance" :currency="row._allocation.currency || allocationsCurrency" />
                   </dd>
                 </template>
               </dl>

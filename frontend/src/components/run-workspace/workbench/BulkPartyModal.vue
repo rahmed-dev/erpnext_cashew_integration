@@ -32,7 +32,7 @@ async function save() {
   if (!props.selectedRows.length || saving.value) return;
   saving.value = true;
   try {
-    await frappeRequest({
+    const res = await frappeRequest({
       url: 'cashew_integration.api.row_explorer_set_party',
       method: 'POST',
       params: {
@@ -42,6 +42,8 @@ async function save() {
         party: form.party || null,
       },
     });
+    const cleared = res?.allocations_cleared || [];
+    for (const idx of cleared) toast.warning(`Allocations cleared on row ${idx}.`);
     toast.success(`Set party on ${props.selectedRows.length} row${props.selectedRows.length === 1 ? '' : 's'}.`);
     emit('saved');
     reset();

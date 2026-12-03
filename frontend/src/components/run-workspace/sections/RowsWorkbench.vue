@@ -10,6 +10,7 @@ import SelectionFooter from '@/components/run-workspace/workbench/SelectionFoote
 import InlineRowDrawer from '@/components/run-workspace/workbench/InlineRowDrawer.vue';
 import ValidationFixModal from '@/components/run-workspace/workbench/ValidationFixModal.vue';
 import BulkPartyModal from '@/components/run-workspace/workbench/BulkPartyModal.vue';
+import AllocationModal from '@/components/run-workspace/workbench/AllocationModal.vue';
 import UnmappedResolverPanel from '@/components/run-workspace/sections/UnmappedResolverPanel.vue';
 
 import {
@@ -200,9 +201,12 @@ function scrollToUnmapped() {
 }
 const bulkOpen = ref(false);
 const bulkBusy = ref(null);
+const allocateRow = ref(null);
+const allocateOpen = ref(false);
 
 function onRowAction({ action, row }) {
   if (action === 'fix') { fixRow.value = row; fixOpen.value = true; }
+  else if (action === 'allocate') { allocateRow.value = row; allocateOpen.value = true; }
   else if (action === 'view-json') { drawerRow.value = row; }
   else if (action === 'open-posted' && row.posted_docname) {
     const slug = (row.posted_doctype || '').toLowerCase().replace(/ /g, '-');
@@ -349,6 +353,15 @@ function markRecentPatch(idx) {
       :editable="editable"
       @close="drawerRow = null"
       @fix="(r) => { drawerRow = null; onRowAction({ action: 'fix', row: r }); }"
+      @allocate="(r) => { drawerRow = null; onRowAction({ action: 'allocate', row: r }); }"
+    />
+
+    <AllocationModal
+      :open="allocateOpen"
+      :row="allocateRow"
+      :run-name="runName"
+      @update:open="(v) => allocateOpen = v"
+      @saved="emit('reload')"
     />
 
     <ValidationFixModal

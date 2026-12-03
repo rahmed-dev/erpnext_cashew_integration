@@ -40,7 +40,7 @@ async function save() {
   if (saving.value) return;
   saving.value = true;
   try {
-    await frappeRequest({
+    const res = await frappeRequest({
       url: 'cashew_integration.api.row_explorer_set_party',
       method: 'POST',
       params: {
@@ -50,6 +50,8 @@ async function save() {
         party: local.party || null,
       },
     });
+    const cleared = res?.allocations_cleared || [];
+    for (const idx of cleared) toast.warning(`Allocations cleared on row ${idx}.`);
     emit('saved');
     cancel();
   } catch (_e) { /* interceptor toasted */ }

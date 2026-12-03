@@ -114,10 +114,10 @@ No SPA unit test suite exists in the app. Items 1, 3, 7, 10 and 12 are checked i
 
 ## Tasks
 
-- [ ] useRun.js: `run_allocation_summary` resource and `allocationSummary`
-- [ ] AllocationModal.vue
-- [ ] RowsTable.vue and RowCard.vue: chip and Allocate button
-- [ ] RowsWorkbench.vue: `allocate` action, reload on `saved`
-- [ ] InlineRowDrawer.vue: allocations block
-- [ ] BulkPartyModal.vue and InlinePartyEdit.vue: cleared toast
-- [ ] bench build --app cashew_integration; open a run in the SPA and allocate one row
+- [x] useRun.js: `run_allocation_summary` resource and `allocationSummary`
+- [x] AllocationModal.vue
+- [x] RowsTable.vue and RowCard.vue: chip and Allocate button
+- [x] RowsWorkbench.vue: `allocate` action, reload on `saved`
+- [x] InlineRowDrawer.vue: allocations block
+- [x] BulkPartyModal.vue and InlinePartyEdit.vue: cleared toast
+- [x] bench build --app cashew_integration; open a run in the SPA and allocate one row

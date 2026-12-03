@@ -3,6 +3,7 @@ plan_ok: { date: 2026-12-03, words: "Yes I approve" }
 approved: { date: 2026-12-03, words: Approve }
 base: 92947066d3a25c5af1ca673396b0caa804896c56
 baseline: { cashew_integration.tests.test_integration: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_integrity: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_resync: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_sqlite_import: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_unmapped: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_budget_sync: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 }, cashew_integration.tests.test_dashboard_series: { result: fail, base: 92947066d3a25c5af1ca673396b0caa804896c56 } }
+tested: { date: 2026-12-03, words: "after the test skip manua test and mark the feature done and archvie it" }
 questions: []
 open_questions: []
 notes:

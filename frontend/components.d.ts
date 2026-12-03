@@ -14,6 +14,7 @@ declare module 'vue' {
     AccentColorPicker: typeof import('./src/components/settings/AccentColorPicker.vue')['default']
     AccountBalanceChart: typeof import('./src/components/finance-dashboard/AccountBalanceChart.vue')['default']
     ActiveFilterChips: typeof import('./src/components/run-workspace/workbench/ActiveFilterChips.vue')['default']
+    AllocationModal: typeof import('./src/components/run-workspace/workbench/AllocationModal.vue')['default']
     AmountDisplay: typeof import('./src/components/shared/AmountDisplay.vue')['default']
     AppearanceSection: typeof import('./src/components/settings/AppearanceSection.vue')['default']
     AssetBreakdownCard: typeof import('./src/components/finance-dashboard/AssetBreakdownCard.vue')['default']

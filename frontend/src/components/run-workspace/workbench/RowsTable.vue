@@ -11,7 +11,7 @@
  * a toggle, and the workbench keeps its own selection Set and events.
  */
 import { computed } from 'vue';
-import { Button, Checkbox } from 'frappe-ui';
+import { Badge, Button, Checkbox } from 'frappe-ui';
 import { List, ListHeader, ListHeaderCell, ListHeaderCellSort, ListRows, ListRow, ListCell } from 'frappe-ui/list';
 import { colDef } from './registries/columns';
 
@@ -19,6 +19,7 @@ import StatusPill from '@/components/shared/StatusPill.vue';
 import AmountDisplay from '@/components/shared/AmountDisplay.vue';
 import InlinePartyEdit from './InlinePartyEdit.vue';
 import RowKebabMenu from './RowKebabMenu.vue';
+import { allocationChip } from './registries/allocation';
 import { ExternalLink } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -176,6 +177,20 @@ function toggleSort(col) {
             </template>
             <template v-else-if="header(cid).renderer === 'row-kebab'">
               <div class="flex items-center justify-end gap-1">
+                <Badge
+                  v-if="allocationChip(row)"
+                  class="relative rounded-full"
+                  :theme="allocationChip(row).theme"
+                  :label="allocationChip(row).label"
+                />
+                <Button
+                  v-if="row._allocation?.eligible && !row.posted_docname"
+                  variant="subtle"
+                  size="sm"
+                  label="Allocate"
+                  class="relative"
+                  @click="emit('row-action', { action: 'allocate', row })"
+                />
                 <Button
                   v-if="editable && row.validation_status === 'Error'"
                   variant="subtle"

@@ -274,10 +274,10 @@ def check_allocations(row: dict, lines: list[dict], company: str) -> list[str]:
     if not lines:
         return []
     if not eligibility(row):
-        return [
+        return [(
             f"Row {row.get('row_idx')} cannot allocate: only Income with a Customer, Expense "
             "with a Supplier, or a loan repayment with its party can pay open documents."
-        ]
+        )]
 
     errors = []
     probe = dict(row, _allocations=lines)
